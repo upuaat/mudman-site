@@ -31,6 +31,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px so
 .brand svg{width:36px;height:39px;flex:none}
 .seg{display:flex;background:var(--sf);border-radius:10px;padding:3px}.seg button{min-height:38px;padding:0 12px;border-radius:8px;font-size:14px;color:var(--mut)}
 .seg button[aria-pressed=true]{background:var(--ac);color:var(--on);font-weight:700}
+  .seg.wide{display:flex;margin-top:4px}.seg.wide>*{flex:1;display:grid;place-items:center;min-height:46px;text-align:center;border-radius:8px;font-size:15px;color:var(--ink);text-decoration:none;padding:0 6px}.seg.wide>[aria-current=page]{background:var(--ac);color:var(--on);font-weight:700}
 main{max-width:1080px;margin:auto;padding:18px max(16px,env(safe-area-inset-right,0px)) 150px max(16px,env(safe-area-inset-left,0px));min-height:70vh;outline:0}
 nav{position:fixed;inset:auto 0 0;z-index:6;background:var(--sf2);border-top:2px solid var(--ac);padding-bottom:env(safe-area-inset-bottom,0)}
 nav div{max-width:720px;margin:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}

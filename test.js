@@ -39,6 +39,10 @@ r=run('mixwbm',{vol:1,ad:0,g:0,salt:'KCl',w:12,mw:1.4});{const w=r.g('Fresh')*10
 // influx round trips
 r=run('salt',{vol:200,fw:80,c1:60000,c2:(160*60000+20*19000)/180,ci:19000});near('influx',r.g('Influx'),20,1e-6);
 r=run('obmwater',{vol:100,o1:60,w1:15,o2:60/1.05,w2:20/1.05});near('water',r.g('Water'),5,1e-6);
+// potassium three ways, glycol curve
+near('rq K',run('kcl',{m:'rq',rd:.55,da:1,db:100}).g('Potassium'),55000,1e-6);near('rq KCl',run('kcl',{m:'rq',rd:.55,da:1,db:100}).g('KCl in'),104.87,.01);near('rq 50',run('kcl',{m:'rq',rd:1.1,da:2,db:100}).g('Potassium'),55000,1e-6);
+near('k known',run('kcl',{m:'k',k:55000}).g('KCl in'),104.87,.01);near('cent',run('kcl',{m:'cent',cc:35,cf:3.5}).g('KCl in'),70,1e-9);near('range lo',25*E.MM.KCl/E.MM.K,48,.5);near('range hi',120*E.MM.KCl/E.MM.K,229,.5);
+{const cal=[{x:0,y:0},{x:3,y:4},{x:6,y:8}];r=run('glycol',{bx:4.5,cal,liq:75,tg:6,vol:100});near('gly liq',r.g('Glycol in retort'),6,1e-9);near('gly mud',r.g('Glycol in mud'),4.5,1e-9);near('gly add',r.g('Glycol to'),100*1.5/94,1e-9);near('gly out',run('glycol',{bx:7,cal,liq:75,tg:6,vol:100}).e?1:0,1,0)}
 // evaluator
 for(const[e,x]of[['2+3*4^2',50],['-2^2',-4],['(1+2)*3/9',1],['sqrt(16)+log(100)',6],['min(3,a,5)',2],['2^-1',.5]])near(e,E.evalExpr(e,{a:2}),x,1e-12);
 for(const e of['alert(1)','a.b','2+','(2','constructor','2 2','__proto__','toString(1)']){let t=0;try{E.evalExpr(e,{a:1})}catch(_){t=1}near('reject '+e,t,1,0)}
@@ -46,7 +50,7 @@ for(const e of['alert(1)','a.b','2+','(2','constructor','2 2','__proto__','toStr
 for(const[q,d]of Object.entries(E.U))for(const u of Object.keys(d.u))near(q+u,E.fromU(q,E.toU(q,3.7,u),u),3.7,1e-9);
 for(const[q,d]of Object.entries(E.U)){if(!d.u[d.m]||!d.u[d.f]){bad++;console.log('unit',q)}}
 // all defaults run, checks close; fuzz +-30%
-const ids=new Set();for(const c of E.CALCS){if(ids.has(c.id)){bad++;console.log('dup',c.id)}ids.add(c.id);const d=run(c.id);if(d.e){bad++;console.log('default error',c.id,d.e);continue}
+const ids=new Set();for(const c of E.CALCS){if(ids.has(c.id)){bad++;console.log('dup',c.id)}ids.add(c.id);const d=c.blank?{e:1}:run(c.id);if(d.e&&c.blank)continue;if(d.e){bad++;console.log('default error',c.id,d.e);continue}
  for(const o of d.o){if(!E.U[o[1]]){bad++;console.log('unit?',c.id,o)}if(!isFinite(o[2])){bad++;console.log('NaN',c.id,o)}}if(d.c&&!d.c[1]){bad++;console.log('check',c.id,d.c)}
  for(const i of c.i)if(i.q!=='opt'&&i.q!=='rows'&&!E.U[i.q]){bad++;console.log('q?',c.id,i.k)}
  for(let t=0;t<300;t++){const v={};for(const i of c.i)v[i.k]=i.q==='rows'?JSON.parse(JSON.stringify(i.v)):i.q==='opt'?(Array.isArray(i.opts)?i.opts[t%i.opts.length][0]:i.v):i.v*(.7+.6*Math.random());const x=c.f(v);if(!x.e&&x.c&&!x.c[1]){bad++;console.log('fuzz check',c.id,x.c[0],JSON.stringify(v));break}ok++}}
