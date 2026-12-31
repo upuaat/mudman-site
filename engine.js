@@ -30,6 +30,7 @@ const U = {
   force:{m:'N', f:'lbf', u:{'N':[1],'lbf':[0.2248089]}},
   K:    {m:'Pa·sⁿ', f:'lb·sⁿ/100ft²', u:{'Pa·sⁿ':[1],'lb·sⁿ/100ft²':[2.088543]}},
   gl:{m:'g/L',f:'g/L',u:{'g/L':[1],'mg/L':[1000]}}, brix:{m:'°Brix',f:'°Brix',u:{'°Brix':[1]}},
+  gel:{m:'Pa',f:'lb/100ft²',u:{'Pa':[0.4788026],'lb/100ft²':[1]}}, mm:{m:'mm',f:'/32 in',u:{'mm':[1],'/32 in':[1.259843]}}, um:{m:'µm',f:'µm',u:{'µm':[1]}}, tq:{m:'kNm',f:'ft·lb',u:{'kNm':[1],'ft·lb':[737.5621]}}, rpm:{m:'rpm',f:'rpm',u:{'rpm':[1]}},
   ml:{m:'mL',f:'mL',u:{'mL':[1]}}, mgl:{m:'mg/L',f:'mg/L',u:{'mg/L':[1]}}, pct:{m:'%',f:'%',u:{'%':[1]}},
   dial:{m:'°',f:'°',u:{'°':[1]}}, min:{m:'min',f:'min',u:{'min':[1]}}, str:{m:'stk',f:'stk',u:{'stk':[1]}},
   spm:{m:'spm',f:'spm',u:{'spm':[1]}}, n32:{m:'/32 in',f:'/32 in',u:{'/32 in':[1]}}, hsi:{m:'hp/in²',f:'hp/in²',u:{'hp/in²':[1]}},
