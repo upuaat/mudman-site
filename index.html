@@ -1,66 +1,96 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>The Mud Man — Coming Soon</title>
-  <meta name="description" content="The Mud Man: Drilling Fluids tools, tables, and calculators. Launching soon." />
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <style>
-    :root { --bg:#0b0f14; --fg:#e7eef7; --accent:#67e8f9; --muted:#99a3ad; }
-    *{box-sizing:border-box}
-    html,body{height:100%}
-    body{
-      margin:0; display:flex; align-items:center; justify-content:center; 
-      background:radial-gradient(1200px 800px at 70% 20%, #111a24 0%, #0b0f14 60%);
-      color:var(--fg); font:16px/1.6 system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-    }
-    .card{
-      width:min(720px, 92vw); padding:36px 28px; border-radius:20px; 
-      background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08);
-      box-shadow:0 10px 40px rgba(0,0,0,.35); text-align:center;
-    }
-    .logo{
-      width:72px; height:72px; margin:0 auto 16px; display:grid; place-items:center;
-      border-radius:18px; background:linear-gradient(135deg, #1f2937, #0f172a);
-      border:1px solid rgba(255,255,255,.08); position:relative; overflow:hidden;
-    }
-    .logo::after{
-      content:""; position:absolute; inset:-40%; background:
-        conic-gradient(from 0deg, transparent 0 75%, rgba(103,232,249,.45) 80% 100%);
-      animation: spin 6s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(1turn); } }
-    h1{margin:8px 0 6px; font-size:clamp(24px,4vw,36px); letter-spacing:.4px}
-    p{margin:8px auto; color:var(--muted)}
-    .pill{
-      display:inline-block; margin:14px 0 4px; padding:4px 10px; font-size:12px; 
-      border-radius:999px; border:1px solid rgba(103,232,249,.35); color:var(--accent);
-      background:rgba(103,232,249,.08);
-    }
-    .row{margin-top:14px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap}
-    a.button{
-      text-decoration:none; padding:10px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.12);
-      backdrop-filter:saturate(140%) blur(2px);
-    }
-    .footer{margin-top:16px; font-size:12px; color:#7f8a96}
-  </style>
-  <meta property="og:title" content="The Mud Man — Coming Soon" />
-  <meta property="og:description" content="Drilling Fluids calculators, tables, and field-ready tools." />
-  <meta property="og:type" content="website" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Mud Man</title>
+<meta name="claude:search" content="Field toolkit app for drilling fluids engineers. Calculators for mud weight, volumes, hydraulics, water-based and oil-based mud chemistry, contaminant treatment and brines, with step-by-step working, guided test procedures with timers, a contaminant finder, tables and a mud check log. Metric or oilfield units, dark or light, phone first. Also known as a mud engineer handbook or mud calculator.">
+<meta name="description" content="Drilling fluids calculators, test procedures, contaminant treatment and tables. Works offline.">
+<meta name="theme-color" content="#0b0f14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0f14);--sf:light-dark(#edf3f4,#141c25);--sf2:light-dark(#dde8ea,#1e2935);--ink:light-dark(#0b0f14,#e7eef7);--mut:light-dark(#4b5a66,#9fb0bf);--ln:light-dark(#c6d3d7,#2b3946);--ac:light-dark(#0a6a80,#67e8f9);--on:light-dark(#fff,#06222a);--mud:light-dark(#9a5b1f,#d79a55);--ok:light-dark(#1c7a45,#7ee2a8);--wn:light-dark(#8a5200,#ffc06b);--bad:light-dark(#b3261e,#ff9087);--cd:"Roboto Condensed","sans-serif-condensed","Arial Narrow",Roboto,system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Roboto,system-ui,"Segoe UI",Arial,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:var(--cd);line-height:1.12;margin:0;font-weight:700;text-wrap:balance}h1{font-size:32px}h2{font-size:21px}h3{font-size:17px}
+p{margin:0}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0;text-align:start}
+a{color:var(--ac)}:focus-visible{outline:3px solid var(--ac);outline-offset:2px;border-radius:6px}
+.mut{color:var(--mut)}.sm{font-size:14px}.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
-  <main class="card" role="main" aria-label="Coming soon">
-    <div class="logo" aria-hidden="true"></div>
-    <div class="pill">The Mud Man</div>
-    <h1>Launching soon</h1>
-    <p>Field-tested <strong>drilling fluids</strong> calculators, tables, and quick-look data. We’re tuning it so mud engineers will actually love using it.</p>
-    <div class="row">
-      <a class="button" href="mailto:hello@your-domain.com?subject=The%20Mud%20Man%20Launch%20Notify">Get launch notice</a>
-      <a class="button" href="#" aria-disabled="true">Preview calculators (coming)</a>
-    </div>
-    <div class="footer">© <span id="y"></span> The Mud Man</div>
-  </main>
-  <script>document.getElementById('y').textContent = new Date().getFullYear()</script>
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--ln);padding-top:env(safe-area-inset-top,0)}
+.hd{max-width:1080px;margin:auto;padding:8px 16px;display:flex;align-items:center;gap:12px;min-height:60px}
+.brand{font:700 20px/1.1 var(--cd);flex:1;display:flex;align-items:center;gap:10px;min-height:44px}
+.brand svg{width:26px;height:26px;color:var(--ac);flex:none}
+.seg{display:flex;background:var(--sf);border-radius:10px;padding:3px}.seg button{min-height:38px;padding:0 12px;border-radius:8px;font-size:14px;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--ac);color:var(--on);font-weight:700}
+main{max-width:1080px;margin:auto;padding:18px max(16px,env(safe-area-inset-right,0px)) 150px max(16px,env(safe-area-inset-left,0px));min-height:70vh;outline:0}
+nav{position:fixed;inset:auto 0 0;z-index:6;background:var(--sf);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom,0)}
+nav div{max-width:720px;margin:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+nav a{display:grid;justify-items:center;gap:2px;padding:9px 2px 8px;font-size:13px;text-decoration:none;color:var(--mut);min-height:60px}nav svg{width:24px;height:24px}
+nav a[aria-current=page]{color:var(--ac);font-weight:700}
+#tm{position:fixed;inset:auto 0 calc(61px + env(safe-area-inset-bottom,0px));z-index:6;display:grid;gap:1px}
+.tm{background:var(--sf2);max-width:1080px;margin:auto;width:100%;display:flex;gap:10px;align-items:center;padding:6px 16px;min-height:52px}.tm b{font:700 22px var(--cd);font-variant-numeric:tabular-nums;min-width:66px}.tm span{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tm.end{background:var(--ac);color:var(--on)}
+.tm button{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid currentColor;font-size:14px}
+#toast{position:fixed;left:16px;right:16px;bottom:130px;z-index:9;max-width:420px;margin:auto;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:10px;text-align:center}#toast:empty{display:none}
+.list{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--ln)}
+.list li{border-bottom:1px solid var(--ln);display:flex;align-items:center}
+.list a{flex:1;display:block;padding:12px 4px 12px 0;text-decoration:none;color:inherit;min-height:56px}.list a b{display:block;font-weight:600}.list a span{font-size:14px;color:var(--mut)}
+.star{width:48px;height:48px;display:grid;place-items:center;color:var(--mut);flex:none}.star svg{width:22px;height:22px}.star[aria-pressed=true]{color:var(--ac)}.star[aria-pressed=true] path{fill:currentColor}
+.sec{margin-top:26px}
+@media(min-width:760px){.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}}
+input,select,textarea{background:var(--bg);border:1px solid var(--mut);border-radius:9px;min-height:48px;padding:8px 12px;width:100%;font-size:17px}textarea{min-height:96px;font-size:16px}
+input.find{margin-top:12px}
+.btn{min-height:48px;padding:0 18px;border-radius:10px;background:var(--ac);color:var(--on);font-weight:700;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}.btn.g{background:var(--sf2);color:var(--ink);font-weight:500}.btn.d{background:none;color:var(--bad);border:1px solid currentColor}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.back{display:inline-flex;align-items:center;min-height:44px;color:var(--ac);text-decoration:none;font-size:15px}
+.ttl{display:flex;align-items:start;gap:8px}.ttl h1{flex:1;font-size:29px;padding-top:7px}
+.f{margin-top:14px}.f label,.lb{display:block;font-size:15px;margin-bottom:4px}.f .in{display:flex;gap:6px}.f .in>input{flex:1;font-variant-numeric:tabular-nums}.f .un{flex:none;width:auto;min-width:70px;max-width:124px;padding:0 8px;font-size:15px;background:var(--sf);border-color:var(--ln)}.f span.un{display:grid;place-items:center;border:1px solid var(--ln);border-radius:9px;color:var(--mut)}
+.hint{font-size:13.5px;color:var(--mut);margin-top:3px}.hint.rd{color:var(--wn)}
+.rows{display:grid;gap:10px;margin-top:4px}.rw{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr)) 40px;gap:6px;align-items:end}.rw label{font-size:13px;color:var(--mut);margin:0}.rw input{padding:8px;font-size:16px}.rw button{height:48px;width:40px;display:grid;place-items:center;color:var(--mut);font-size:22px}
+.res{background:var(--sf);border-radius:14px;padding:16px;margin-top:20px}@media(min-width:760px){.res{position:sticky;top:78px;margin-top:14px}}
+.big{display:flex;flex-wrap:wrap;gap:12px 28px}.big div{flex:0 1 auto}.big .l{font-size:14px;color:var(--mut)}.big .v{font:700 36px/1.1 var(--cd);color:var(--ac);font-variant-numeric:tabular-nums;white-space:nowrap}.big .v small{font-size:18px;color:var(--ink);font-weight:500}
+.kv{margin:12px 0 0}.kv div{display:flex;gap:12px;justify-content:space-between;padding:7px 0;border-top:1px solid var(--ln)}.kv dt{font-size:15px;color:var(--mut)}.kv dd{margin:0;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.nt{margin:12px 0 0;padding:0 0 0 18px;font-size:15px}.nt li{margin-top:6px}
+details{margin-top:14px;border-top:1px solid var(--ln);padding-top:4px}summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}summary::after{content:"";width:9px;height:9px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg);margin-inline-start:auto;margin-inline-end:6px}details[open]>summary::after{transform:rotate(225deg)}
+.wk{margin:0;padding:0;list-style:none;font-size:15px}.wk li{padding:7px 0}.wk b{display:block;font-size:14px;color:var(--mut);font-weight:500}.wk span{overflow-wrap:anywhere}.wk strong{white-space:nowrap}
+.ck{margin-top:8px;padding:10px 12px;border-radius:9px;background:var(--sf2);font-size:14.5px}.ck b{color:var(--ok)}.ck.no b{color:var(--bad)}
+.ex{color:var(--wn);font-size:14.5px;margin-bottom:10px}#peek{position:fixed;inset:auto 0 calc(61px + env(safe-area-inset-bottom,0px));z-index:5;width:100%;background:var(--sf2);border-top:1px solid var(--ln);padding:7px 16px;display:flex;gap:20px;align-items:end;min-height:56px}#peek[hidden]{display:none}#peek span{display:grid;overflow:hidden}#peek small{font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#peek b{font:700 21px/1.15 var(--cd);color:var(--ac);white-space:nowrap}#peek b small{font-size:15px;color:var(--ink)}#peek i{font-size:13px;font-style:normal;color:var(--wn);margin-inline-start:auto;text-align:end}
+.err{color:var(--wn);font-weight:600}
+.warn{margin-top:14px;padding:12px 14px;border-radius:10px;border:2px solid var(--bad);font-size:15.5px}.warn b{color:var(--bad)}
+.bar{display:flex;height:34px;border-radius:8px;overflow:hidden;margin-top:16px;font-size:13px}.bar i{display:block}.bk{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin-top:8px}.bk span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--c);margin-inline-end:6px}
+.st{list-style:none;margin:10px 0 0;padding:0;counter-reset:s}.st li{counter-increment:s;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 10px;padding:12px 0;border-top:1px solid var(--ln);align-items:start}.st li>button.n{width:34px;height:34px;border-radius:50%;border:2px solid var(--mut);display:grid;place-items:center;font:700 15px var(--cd)}.st li>button.n::before{content:counter(s)}.st li.done>button.n{background:var(--ac);border-color:var(--ac);color:var(--on)}.st li.done p{color:var(--mut)}.st p{padding-top:4px}.st .go{min-height:44px;padding:0 12px;border-radius:9px;background:var(--sf2);color:var(--ac);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tb{overflow-x:auto;margin-top:12px}table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}th{text-align:start;font-weight:600;color:var(--mut);font-size:14px}th,td{padding:9px 12px 9px 0;border-bottom:1px solid var(--ln);vertical-align:top}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chips a{padding:0 14px;min-height:44px;display:inline-flex;align-items:center;border-radius:22px;background:var(--sf2);text-decoration:none;color:var(--ink);font-size:15px}
+.sg{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-top:1px solid var(--ln);min-height:54px;gap:10px}.tri{display:flex;gap:4px}.tri button{width:58px;height:42px;border-radius:8px;background:var(--sf2);text-align:center;font-size:14px}.tri button[aria-pressed=true]{background:var(--ac);color:var(--on);font-weight:700}
+.mt{height:8px;border-radius:4px;background:var(--sf2);margin-top:6px}.mt i{display:block;height:8px;border-radius:4px;background:var(--mud)}
+.lo{color:var(--bad);font-weight:700}
+</style>
+<header><div class="hd"><a class="brand" href="#home" style="color:inherit;text-decoration:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 9h20M12 9v7M8 19l4-3 4 3M4 9v3a2 2 0 0 0 4 0V9"/><circle cx="16.500" cy="9" r="2.200" fill="currentColor" stroke="none"/></svg>The Mud Man</a>
+<div class="seg" role="group" aria-label="Units"><button data-sys="metric">Metric</button><button data-sys="field">Oilfield</button></div></div></header>
+<main id="app" tabindex="-1"></main>
+<button id="peek" hidden aria-label="Go to the result"></button><div id="tm" aria-live="polite"></div><div id="toast" role="status"></div>
+<nav aria-label="Main"><div>
+<a href="#home" data-n="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</a>
+<a href="#calcs" data-n="calcs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/></svg>Calcs</a>
+<a href="#tests" data-n="tests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8"/></svg>Tests</a>
+<a href="#fixes" data-n="fixes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11zM12 11v3M12 17h.01"/></svg>Problems</a>
+<a href="#log" data-n="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16M8 15l3-4 3 2 5-6"/></svg>Mud log</a>
+</div></nav>
+<style>
+.beam{background:var(--sf);margin:-18px calc(50% - 50vw) 0;padding:22px 16px 18px}.beam>div{max-width:1048px;margin:auto}.bw{position:relative;margin-top:6px}.bw svg{display:block;width:100%;height:auto;overflow:visible}.bw input{position:absolute;inset:0 auto auto var(--l);width:calc(100% - var(--l) - var(--r));margin:0;height:100%;opacity:0;cursor:ew-resize;padding:0;border:0;touch-action:pan-y}.bw input::-webkit-slider-thumb{width:28px;height:80px}.bw input:focus-visible+svg{outline:3px solid var(--ac);outline-offset:4px;border-radius:8px}
+.rd{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}.rd div{font-size:13px;color:var(--mut)}.rd b{display:block;font:700 25px/1.1 var(--cd);color:var(--ink);font-variant-numeric:tabular-nums}.rd div:first-child b{color:var(--ac)}
+@media(max-width:400px){.rd b{font-size:22px}}
+</style>
+<script src="engine.js"></script>
+<script src="content.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
