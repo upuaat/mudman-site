@@ -3,7 +3,10 @@ on:
   push:
     branches: [android-app]
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: android
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,14 +35,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: {name: apk, path: out, retention-days: 7}
       - name: Start an emulated phone
+        timeout-minutes: 12
         run: |
+          mkdir -p shots $HOME/.android/avd; export ANDROID_AVD_HOME=$HOME/.android/avd
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
           yes | sdkmanager "emulator" "platform-tools" "system-images;android-36;google_apis;x86_64" > /dev/null
           echo no | avdmanager create avd -n phone -k "system-images;android-36;google_apis;x86_64" -d pixel_6
-          nohup emulator -avd phone -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 > /tmp/emu.log 2>&1 &
-          adb wait-for-device; timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'; sleep 25
+          emulator -list-avds; df -h / | tail -1
+          nohup emulator -avd phone -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 > shots/emulator.log 2>&1 &
+          timeout 120 adb wait-for-device; timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'; sleep 25
           adb shell input keyevent 82; for k in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $k 0; done
           echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
       - name: Test the app on it
@@ -48,6 +54,10 @@ jobs:
           npm i --no-save playwright-core
           OUT=$GITHUB_WORKSPACE/shots node test/device.mjs $GITHUB_WORKSPACE/out/app-debug.apk /tmp/release.apk 2>&1 | tee /tmp/device.log; r=${PIPESTATUS[0]}
           cp /tmp/device.log $GITHUB_WORKSPACE/shots/; exit $r
-      - uses: actions/upload-artifact@v4
+      - name: Put the build and results on the android-build branch
         if: always()
-        with: {name: shots, path: shots, retention-days: 7}
+        run: |
+          mkdir -p /tmp/res && cp -r out shots /tmp/res/ 2>/dev/null || true
+          cd /tmp/res && git init -q -b android-build && git add -A
+          git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Build of ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}" android-build
