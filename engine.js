@@ -178,12 +178,12 @@ const TUB = [
 const TUBG = {csg:'Casing and liner',dp:'Drill pipe',hw:'Heavyweight',dc:'Drill collar'};
 // The well: shared by Well volumes and by ECD. Depths are measured depth to the bottom of each item.
 const WELL = [
- O('ris','Marine riser','n',[['n','No'],['y','Yes']],{chk:1,share:'ris'}),
+ O('ris','There is a marine riser','n',[['n','No'],['y','Yes']],{chk:1,share:'ris',hd:'Riser'}),
  I('rD','Riser ID','dia',19.5,{share:'rD',when:v=>v.ris==='y',h:'Use the ID from your riser data. 21 in risers are usually about 19.5 in'}),
  I('rz','Riser bottom (wellhead depth)','len',350,{share:'rz',when:v=>v.ris==='y',h:'From the rig floor. Casing is taken to start here'}),
- {k:'sec',l:'Hole and casing',q:'rows',share:'sec',card:1,pick:['csg'],cols:[['t','Type','opt',null,[['csg','Casing'],['lin','Liner'],['oh','Open hole']]],['D','ID / hole size','dia'],['z','Bottom depth','len'],['top','Liner top','len',r=>r.t==='lin']],
+ {k:'sec',l:'Hole and casing',q:'rows',share:'sec',card:1,hd:'Hole and casing',pick:['csg'],cols:[['t','Type','opt',null,[['csg','Casing'],['lin','Liner'],['oh','Open hole']]],['D','ID / hole size','dia'],['z','Bottom depth','len'],['top','Liner top','len',r=>r.t==='lin']],
   h:'Put in every casing you have. The app uses the smallest one at each depth. Depths are MD, in any order.',v:[{t:'csg',D:12.347,z:1800},{t:'csg',D:8.535,z:3300},{t:'oh',D:8.5,z:3800}]},
- {k:'pipe',l:'Drill string',q:'rows',share:'pipe',card:1,pick:['dp','hw','dc'],cols:[['od','OD','dia'],['id','ID','dia'],['z','Bottom depth','len']],
+ {k:'pipe',l:'Drill string',q:'rows',share:'pipe',card:1,hd:'Drill string',pick:['dp','hw','dc'],cols:[['od','OD','dia'],['id','ID','dia'],['z','Bottom depth','len']],
   h:'Each pipe size runs from the one above it down to its bottom depth. The deepest is the bit.',v:[{od:5,id:4.276,z:3600},{od:6.5,id:2.8125,z:3800}]}];
 const WLAB = {ris:'Riser',csg:'Casing',lin:'Liner',oh:'Open hole'};
 function wellGeo(v) {
@@ -276,7 +276,7 @@ const CALCS = [
 
 /* ================= WELL ================= */
 {id:'volumes',g:'well',n:'Well volumes and strokes',d:'Hole, string and annulus volumes, lag and circulation time',s:'Geometry',
- i:[...WELL,I('wash','Open-hole washout','pct',0,{h:'Adds to the area of the open hole only. Leave 0 if the hole size is calipered'}),I('pit','Active pit volume','vol',60),I('po','Pump output','stk',19.6),I('q','Flow rate','flow',2000,{cur:'q'})],
+ i:[...WELL,I('wash','Open-hole washout','pct',0,{hd:'Pits, pumps and washout',h:'Adds to the area of the open hole only. Leave 0 if the hole size is calipered'}),I('pit','Active pit volume','vol',60),I('po','Pump output','stk',19.6),I('q','Flow rate','flow',2000,{cur:'q'})],
  f(v){ const g=wellGeo(v); if(g.e) return g; const k=x=>x.t==='oh'?1+v.wash/100:1, an=g.ann.map(r=>(area(r.D)*k(r)-area(r.d))*r.L), A=sum(an,x=>x), S=sum(g.str,r=>area(r.d)*r.L), B=sum(g.below,r=>area(r.D)*k(r)*r.L), R=sum(g.ann.filter(x=>x.t==='ris'),r=>(area(r.D)-area(r.d))*r.L), q=v.q/1000, tot=A+S+v.pit, st=x=>x*1000/v.po;
   return {o:[['Annulus volume','vol',A,1],['String volume','vol',S,1],['Hole volume, pipe in','vol',A+S+B],...(R?[['Of which riser annulus','vol',R]]:[]),...(B?[['Below the bit','vol',B]]:[]),['Total circulating volume','vol',tot],['Bottoms-up time','min',A/q],['Bottoms-up strokes','str',st(A)],['Surface-to-bit time','min',S/q],['Surface-to-bit strokes','str',st(S)],['Full circulation time','min',tot/q],['Full circulation strokes','str',st(tot)],
    ...g.ann.map((r,i)=>[`Annular velocity, section ${i+1}`,'spd',q/(area(r.D)*k(r)-area(r.d))])],
@@ -320,7 +320,7 @@ const CALCS = [
   w:[['PV',`${v.r600} − ${v.r300}`,`${nf(pv)} cP`],['YP',`${v.r300} − ${nf(pv)}`,`${nf(yp)} lb/100ft² × 0.4788 = ${nf(y(yp))} Pa`],['LSYP',`2 × ${v.r3} − ${v.r6}`,`${nf(ls)} lb/100ft² = ${nf(y(ls))} Pa`],['n pipe',`3.32 × log(${v.r600} ÷ ${v.r300})`,nf(n,3)],['n annulus',`0.657 × log(${v.r100} ÷ ${v.r3})`,nf(na,3)]],
   n:[bad?'Readings should fall as speed falls. One of these does not: check for a misread, a slipping bob or barite sag in the cup.':'',yp<0?'Negative YP: check the 600 and 300 readings.':''].filter(Boolean),flow:{pts,hb,pv,yp}}; }},
 {id:'hydraulics',g:'rheo',n:'ECD and hydraulics',d:'Annular loss, ECD, string and bit pressure by section',s:'API RP 13D (1995) power-law method',
- i:[MW,I('q','Flow rate','flow',2000,{cur:'q'}),I('tvd','TVD at bit','len',2500,{cur:'tvd'}),...[['r600',600,62],['r300',300,39],['r100',100,20],['r3',3,6]].map(a=>I(a[0],a[1]+' rpm','dial',a[2],{cur:a[0]})),...WELL,I('tfa','Bit TFA','area',0.7),I('cut','Cuttings in annulus','pct',0,{h:'By volume, density 2.60. Leave 0 for clean mud'})],
+ i:[Object.assign({},MW,{hd:'Mud and flow'}),I('q','Flow rate','flow',2000,{cur:'q'}),I('tvd','TVD at bit','len',2500,{cur:'tvd'}),...[['r600',600,62],['r300',300,39],['r100',100,20],['r3',3,6]].map(a=>I(a[0],a[1]+' rpm','dial',a[2],{cur:a[0]})),...WELL,I('tfa','Bit TFA','area',0.7,{hd:'Bit and cuttings'}),I('cut','Cuttings in annulus','pct',0,{h:'By volume, density 2.60. Leave 0 for clean mud'})],
  f(v){ const g=wellGeo(v); if(g.e) return g;
   const na=.657*Math.log10(v.r100/v.r3),Ka=5.11*v.r100/Math.pow(170.2,na),np=3.32*Math.log10(v.r600/v.r300),Kp=5.11*v.r600/Math.pow(1022,np); if(!(na>0&&np>0)) return {e:'Check the dial readings: 600 must exceed 300, and 100 must exceed 3.'};
   const A=g.ann.map(r=>annSec(r.D,r.d,r.L,v.q,v.mw,na,Ka)),P=g.str.map(r=>pipeSec(r.d,r.L,v.q,v.mw,np,Kp)),apl=sum(A,x=>x.dp),pl=sum(P,x=>x.dp),q=v.q*F.gpm,bit=v.mw*F.ppg*q*q/(10858*v.tfa**2)/F.psi;
