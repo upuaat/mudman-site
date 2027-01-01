@@ -22,7 +22,7 @@ const U = {
   spd:  {m:'m/min', f:'ft/min', u:{'m/min':[1],'ft/min':[3.28084],'m/s':[1/60]}},
   jet:  {m:'m/s', f:'ft/s', u:{'m/s':[1],'ft/s':[3.28084]}},
   rop:  {m:'m/h', f:'ft/h', u:{'m/h':[1],'ft/h':[3.28084]}},
-  cap:  {m:'L/m', f:'bbl/ft', u:{'L/m':[1],'bbl/ft':[0.001917133],'bbl/m':[0.006289811]}},
+  cap:  {m:'L/m', f:'bbl/ft', u:{'L/m':[1],'bbl/ft':[0.001917133],'bbl/m':[0.006289811],'m³/m':[0.001],'US gal/ft':[0.08051964]}},
   stk:  {m:'L/stk', f:'bbl/stk', u:{'L/stk':[1],'bbl/stk':[0.006289811],'gal/stk':[0.2641721]}},
   mrate:{m:'kg/min', f:'lb/min', u:{'kg/min':[1],'lb/min':[2.204623]}},
   area: {m:'in²', f:'in²', u:{'in²':[1],'mm²':[645.16]}},
@@ -31,6 +31,7 @@ const U = {
   K:    {m:'Pa·sⁿ', f:'lb·sⁿ/100ft²', u:{'Pa·sⁿ':[1],'lb·sⁿ/100ft²':[2.088543]}},
   gl:{m:'g/L',f:'g/L',u:{'g/L':[1],'mg/L':[1000]}}, brix:{m:'°Brix',f:'°Brix',u:{'°Brix':[1]}},
   gel:{m:'Pa',f:'lb/100ft²',u:{'Pa':[0.4788026],'lb/100ft²':[1]}}, mm:{m:'mm',f:'/32 in',u:{'mm':[1],'/32 in':[1.259843]}}, um:{m:'µm',f:'µm',u:{'µm':[1]}}, tq:{m:'kNm',f:'ft·lb',u:{'kNm':[1],'ft·lb':[737.5621]}}, rpm:{m:'rpm',f:'rpm',u:{'rpm':[1]}},
+  ppm:{m:'ppm',f:'ppm',u:{'ppm':[1]}},
   mt:{m:'MT',f:'MT',u:{'MT':[0.001]}}, mth:{m:'MT/h',f:'MT/h',u:{'MT/h':[0.06]}}, svol:{m:'L',f:'bbl',u:{'L':[1000],'bbl':[6.289811],'m³':[1]}},
   slope:{m:'bar/100 L',f:'psi/bbl',u:{'bar/100 L':[1],'psi/bbl':[23.05916]}}, comp:{m:'×10⁻⁶ /bar',f:'×10⁻⁶ /psi',u:{'×10⁻⁶ /bar':[1],'×10⁻⁶ /psi':[0.06894757]}},
   ml:{m:'mL',f:'mL',u:{'mL':[1]}}, mgl:{m:'mg/L',f:'mg/L',u:{'mg/L':[1]}}, pct:{m:'%',f:'%',u:{'%':[1]}},
@@ -72,6 +73,7 @@ const SAT = {NaCl:26, KCl:24, CaCl2:40};
 const interp = (t, x) => { let i = 1; while (i < t.length - 1 && t[i][0] < x) i++; const [a, b] = [t[i-1], t[i]]; return a[1] + (b[1]-a[1]) * (x-a[0]) / (b[0]-a[0]); };
 const mixRho = (WN, WC) => 0.99707 + 6.504e-3*WN + 7.923e-3*WC + 8.334e-5*WN*WC + 4.395e-5*WN*WN + 4.964e-5*WC*WC;
 const brineRho = (salt, w) => salt === 'CaCl2' ? mixRho(0, w) : interp(TAB[salt], w);
+const brineW = (salt, r, hi) => solve(w => brineRho(salt, w) - r, 0, hi);   // wt% from density
 function solve(f, lo, hi) { let a = f(lo); if (a * f(hi) > 0) return NaN; for (let i = 0; i < 80; i++) { const m = (lo+hi)/2, c = f(m); if (a*c <= 0) hi = m; else { lo = m; a = c; } } return (lo+hi)/2; }
 
 const area = d => Math.PI/4 * d*d * 0.00064516;     // in -> m2
@@ -163,9 +165,43 @@ const WMI = [O('wm','Weight material','4.2',[['4.2','Barite 4.20 (MT)'],['4.1','
 const isBar = v => v.wm==='4.2'||v.wm==='4.1', wmv = v => Object.assign({},v,{rb:v.wm==='x'?v.rb:+v.wm});
 const wmO = (v,m) => isBar(v)?['Barite','mt',m,1]:['Weight material','mass',m,1], wmT = (v,m) => isBar(v)?`${nf(m)} kg = ${nf(m/1000)} MT`:`${nf(m)} kg`;
 const FW = I('fw','Water in mud (retort)','pct',80,{cur:'vw',h:'Only the water phase carries the ions'});
-const ANN = {k:'ann',l:'Annulus, bottom to top',q:'rows',share:'ann',cols:[['D','Hole / casing ID','dia'],['d','Pipe OD','dia'],['L','Length','len']],
-  v:[{D:8.5,d:6.5,L:200},{D:8.5,d:5,L:1300},{D:8.535,d:5,L:2000}]};
-const STR = {k:'str',l:'Drill string',q:'rows',share:'str',cols:[['d','ID','dia'],['L','Length','len']],v:[{d:2.8125,L:200},{d:4.276,L:3300}]};
+/* Standard tubulars: [group, size name, lb/ft, OD in, ID in]. ID = OD - 2 x wall. Drill collar weight is worked out from the steel area. */
+const TUB = [
+ ...[['30',309.7,30,28],['20',94,20,19.124],['20',106.5,20,19],['20',133,20,18.73],['18 5/8',87.5,18.625,17.755],['16',65,16,15.25],['16',75,16,15.124],['16',84,16,15.01],
+  ['13 3/8',54.5,13.375,12.615],['13 3/8',61,13.375,12.515],['13 3/8',68,13.375,12.415],['13 3/8',72,13.375,12.347],['11 3/4',47,11.75,11],['11 3/4',54,11.75,10.88],['11 3/4',60,11.75,10.772],
+  ['10 3/4',40.5,10.75,10.05],['10 3/4',45.5,10.75,9.95],['10 3/4',51,10.75,9.85],['10 3/4',55.5,10.75,9.76],['10 3/4',60.7,10.75,9.66],['10 3/4',65.7,10.75,9.56],['9 7/8',62.8,9.875,8.625],
+  ['9 5/8',40,9.625,8.835],['9 5/8',43.5,9.625,8.755],['9 5/8',47,9.625,8.681],['9 5/8',53.5,9.625,8.535],['7 5/8',29.7,7.625,6.875],['7 5/8',33.7,7.625,6.765],['7 5/8',39,7.625,6.625],
+  ['7',26,7,6.276],['7',29,7,6.184],['7',32,7,6.094],['7',35,7,6.004],['5 1/2',17,5.5,4.892],['5 1/2',20,5.5,4.778],['5 1/2',23,5.5,4.67],['5',15,5,4.408],['5',18,5,4.276],['4 1/2',11.6,4.5,4],['4 1/2',13.5,4.5,3.92]].map(a=>['csg',...a]),
+ ...[['6 5/8',25.2,6.625,5.965],['6 5/8',27.7,6.625,5.901],['5 7/8',23.4,5.875,5.153],['5 7/8',26.3,5.875,5.045],['5 1/2',21.9,5.5,4.778],['5 1/2',24.7,5.5,4.67],['5',19.5,5,4.276],['5',25.6,5,4],['4 1/2',16.6,4.5,3.826],['4 1/2',20,4.5,3.64],['4',14,4,3.34],['3 1/2',13.3,3.5,2.764],['3 1/2',15.5,3.5,2.602]].map(a=>['dp',...a]),
+ ...[['5 7/8',57.4,5.875,4],['5 1/2',61.6,5.5,3.25],['5',49.3,5,3],['4 1/2',41,4.5,2.75],['3 1/2',25.3,3.5,2.0625]].map(a=>['hw',...a]),
+ ...[['9 1/2',9.5,3],['8 1/4',8.25,2.8125],['8',8,2.8125],['6 3/4',6.75,2.8125],['6 1/2',6.5,2.8125],['6 1/4',6.25,2.8125],['4 3/4',4.75,2.25]].map(a=>['dc',a[0],Math.round(Math.PI/4*(a[1]**2-a[2]**2)*3.3996*10)/10,a[1],a[2]])];
+const TUBG = {csg:'Casing and liner',dp:'Drill pipe',hw:'Heavyweight',dc:'Drill collar'};
+// The well: shared by Well volumes and by ECD. Depths are measured depth to the bottom of each item.
+const WELL = [
+ O('ris','Marine riser','n',[['n','No'],['y','Yes']],{chk:1,share:'ris'}),
+ I('rD','Riser ID','dia',19.5,{share:'rD',when:v=>v.ris==='y',h:'Use the ID from your riser data. 21 in risers are usually about 19.5 in'}),
+ I('rz','Riser bottom (wellhead depth)','len',350,{share:'rz',when:v=>v.ris==='y',h:'From the rig floor. Casing is taken to start here'}),
+ {k:'sec',l:'Hole and casing',q:'rows',share:'sec',card:1,pick:['csg'],cols:[['t','Type','opt',null,[['csg','Casing'],['lin','Liner'],['oh','Open hole']]],['D','ID / hole size','dia'],['z','Bottom depth','len'],['top','Liner top','len',r=>r.t==='lin']],
+  h:'Put in every casing you have. The app uses the smallest one at each depth. Depths are MD, in any order.',v:[{t:'csg',D:12.347,z:1800},{t:'csg',D:8.535,z:3300},{t:'oh',D:8.5,z:3800}]},
+ {k:'pipe',l:'Drill string',q:'rows',share:'pipe',card:1,pick:['dp','hw','dc'],cols:[['od','OD','dia'],['id','ID','dia'],['z','Bottom depth','len']],
+  h:'Each pipe size runs from the one above it down to its bottom depth. The deepest is the bit.',v:[{od:5,id:4.276,z:3600},{od:6.5,id:2.8125,z:3800}]}];
+const WLAB = {ris:'Riser',csg:'Casing',lin:'Liner',oh:'Open hole'};
+function wellGeo(v) {
+  const hole=v.sec.slice().sort((a,b)=>a.z-b.z), pipe=v.pipe.slice().sort((a,b)=>a.z-b.z), ris=v.ris==='y', rz=ris?v.rz:0, td=Math.max(...hole.map(r=>r.z),rz), bit=pipe[pipe.length-1].z, mm=x=>nf(x)+' m';
+  if(ris&&!(v.rD>0&&v.rz>0)) return {e:'Enter the riser ID and its bottom depth.'};
+  for(const r of hole){ if(!(r.D>0&&r.z>0)) return {e:'Every hole and casing row needs an ID and a depth above zero.'}; if(r.t==='lin'&&r.top>=r.z) return {e:`The liner top (${mm(r.top)}) must be above its bottom (${mm(r.z)}).`}; if(ris&&r.z<=rz) return {e:`A ${WLAB[r.t].toLowerCase()} ends at ${mm(r.z)}, above the wellhead at ${mm(rz)}.`}; }
+  for(const r of pipe){ if(!(r.z>0)) return {e:'Every pipe row needs a depth above zero.'}; if(r.id>=r.od) return {e:`Pipe ID ${nf(r.id)} in must be smaller than its OD ${nf(r.od)} in.`}; }
+  if(pipe.some((r,i)=>i&&r.z===pipe[i-1].z)) return {e:'Two pipe rows end at the same depth.'};
+  if(bit>td+1e-6) return {e:`The string reaches ${mm(bit)} but the hole ends at ${mm(td)}. Add or deepen the open hole.`};
+  const top=r=>r.t==='lin'?r.top:rz, at=x=>{ if(x<rz) return {t:'ris',D:v.rD}; const c=hole.filter(r=>r.t!=='oh'&&x>=top(r)&&x<r.z).sort((a,b)=>a.D-b.D)[0]; return c||hole.find(r=>r.t==='oh'&&r.z>x); };
+  const cut=[...new Set([0,rz,td,...hole.map(r=>r.z),...hole.filter(r=>r.t==='lin').map(r=>r.top),...pipe.map(r=>r.z)])].sort((a,b)=>a-b), seg=[];
+  for(let i=1;i<cut.length;i++){ const a=cut[i-1],b=cut[i],m=(a+b)/2,h=at(m),p=pipe.find(r=>r.z>m); if(!h) return {e:`Nothing covers ${mm(a)} to ${mm(b)}. Check the liner top, or add an open hole section.`};
+    if(p&&p.od>=h.D) return {e:`The ${nf(p.od)} in pipe does not fit inside the ${nf(h.D)} in ${WLAB[h.t].toLowerCase()} at ${mm(a)}.`};
+    const q=seg[seg.length-1],od=p?p.od:0; if(q&&q.t===h.t&&q.D===h.D&&q.d===od) { q.b=b; q.L=b-q.a; } else seg.push({t:h.t,D:h.D,d:od,a,b,L:b-a}); }
+  const str=pipe.map((r,i)=>({od:r.od,d:r.id,a:i?pipe[i-1].z:0,b:r.z,L:r.z-(i?pipe[i-1].z:0)}));
+  return {ann:seg.filter(x=>x.d),below:seg.filter(x=>!x.d),seg,str,cut,td,bit,ris,rz,rD:v.rD,hole:hole.map(r=>({t:r.t,D:r.D,a:r.t==='oh'?null:top(r),b:r.z}))};
+}
+const segName = x => `${WLAB[x.t]} ${nf(x.a)} to ${nf(x.b)} m`;
 const AM = 'Amoco Drilling Fluids Manual (1994)', A1 = 'API RP 13B-1', A2 = 'API RP 13B-2', MB = 'Mass and volume balance', ST = 'Reaction stoichiometry';
 const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
 const sackIn = I('sk','Sack / big bag size','mass',25);
@@ -240,15 +276,14 @@ const CALCS = [
 
 /* ================= WELL ================= */
 {id:'volumes',g:'well',n:'Well volumes and strokes',d:'Hole, string and annulus volumes, lag and circulation time',s:'Geometry',
- i:[ANN,STR,I('wash','Open-hole washout','pct',0,{h:'Adds to the hole area in every annulus row. Leave 0 if IDs are calipered'}),I('pit','Active pit volume','vol',60),I('po','Pump output','stk',19.6),I('q','Flow rate','flow',2000,{cur:'q'})],
- f(v){ const k=1+v.wash/100, an=v.ann.map(r=>(area(r.D)*k-area(r.d))*r.L), A=sum(an,x=>x), S=sum(v.str,r=>area(r.d)*r.L), q=v.q/1000, tot=A+S+v.pit, st=x=>x*1000/v.po;
-  if(v.ann.some(r=>r.d>=r.D)) return {e:'Pipe OD must be smaller than hole ID in every annulus row.'};
-  return {o:[['Annulus volume','vol',A,1],['String volume','vol',S],['Hole volume, pipe in','vol',A+S],['Total circulating volume','vol',tot],['Bottoms-up time','min',A/q],['Bottoms-up strokes','str',st(A)],['Surface-to-bit time','min',S/q],['Surface-to-bit strokes','str',st(S)],['Full circulation time','min',tot/q],['Full circulation strokes','str',st(tot)],
-   ...v.ann.map((r,i)=>[`Annular velocity, section ${i+1}`,'spd',q/(area(r.D)*k-area(r.d))])],
-  w:[...v.ann.map((r,i)=>[`Annulus ${i+1}`,`π/4 × (${r.D}² − ${r.d}²) × 0.00064516${v.wash?` (hole × ${nf(k)})`:''} × ${nf(r.L)}`,`${nf(an[i])} m³`]),...v.str.map((r,i)=>[`String ${i+1}`,`π/4 × ${r.d}² × 0.00064516 × ${nf(r.L)}`,`${nf(area(r.d)*r.L)} m³`]),['Bottoms up',`${nf(A)} × 1000 ÷ ${nf(v.q)}`,`${nf(A/q)} min`]],
-  well:{ann:v.ann.map((r,i)=>({D:r.D,d:r.d,L:r.L,V:an[i]})),str:v.str.map(r=>({d:r.d,L:r.L}))},
-  n:[Math.abs(sum(v.ann,r=>r.L)-sum(v.str,r=>r.L))>1?`Annulus rows add to ${nf(sum(v.ann,r=>r.L))} m but string rows add to ${nf(sum(v.str,r=>r.L))} m. Check the lengths.`:'',v.wash?'Washout is applied to every annulus row, cased ones too. For one washed-out section, enter its larger ID instead.':''].filter(Boolean),
-  c:[`Strokes ÷ pump speed: ${nf(st(A))} stk ÷ ${nf(v.q/v.po)} spm = ${nf(st(A)/(v.q/v.po))} min`,true]}; }},
+ i:[...WELL,I('wash','Open-hole washout','pct',0,{h:'Adds to the area of the open hole only. Leave 0 if the hole size is calipered'}),I('pit','Active pit volume','vol',60),I('po','Pump output','stk',19.6),I('q','Flow rate','flow',2000,{cur:'q'})],
+ f(v){ const g=wellGeo(v); if(g.e) return g; const k=x=>x.t==='oh'?1+v.wash/100:1, an=g.ann.map(r=>(area(r.D)*k(r)-area(r.d))*r.L), A=sum(an,x=>x), S=sum(g.str,r=>area(r.d)*r.L), B=sum(g.below,r=>area(r.D)*k(r)*r.L), R=sum(g.ann.filter(x=>x.t==='ris'),r=>(area(r.D)-area(r.d))*r.L), q=v.q/1000, tot=A+S+v.pit, st=x=>x*1000/v.po;
+  return {o:[['Annulus volume','vol',A,1],['String volume','vol',S,1],['Hole volume, pipe in','vol',A+S+B],...(R?[['Of which riser annulus','vol',R]]:[]),...(B?[['Below the bit','vol',B]]:[]),['Total circulating volume','vol',tot],['Bottoms-up time','min',A/q],['Bottoms-up strokes','str',st(A)],['Surface-to-bit time','min',S/q],['Surface-to-bit strokes','str',st(S)],['Full circulation time','min',tot/q],['Full circulation strokes','str',st(tot)],
+   ...g.ann.map((r,i)=>[`Annular velocity, section ${i+1}`,'spd',q/(area(r.D)*k(r)-area(r.d))])],
+  w:[...g.ann.map((r,i)=>[`Section ${i+1}: ${segName(r)}`,`π/4 × (${r.D}²${k(r)!==1?` × ${nf(k(r))}`:''} − ${r.d}²) × 0.00064516 × ${nf(r.L)}`,`${nf(an[i])} m³`]),...g.str.map(r=>[`String ${nf(r.a)} to ${nf(r.b)} m`,`π/4 × ${r.d}² × 0.00064516 × ${nf(r.L)}`,`${nf(area(r.d)*r.L)} m³`]),['Bottoms up',`${nf(A)} × 1000 ÷ ${nf(v.q)}`,`${nf(A/q)} min`]],
+  well:Object.assign(g,{vol:an}),
+  n:[g.ris?'If the riser booster is running, the riser turns over faster than this shows.':'',B?'The hole below the bit is not in the bottoms-up or circulating figures.':''].filter(Boolean),
+  c:(()=>{ const all=sum(g.seg,r=>area(r.D)*k(r)*r.L),steel=sum(g.str,r=>area(r.od)*r.L); return [`Empty hole ${nf(all)} m³ − closed-end pipe ${nf(steel)} m³ = ${nf(all-steel)} m³, against annulus ${nf(A)}${B?` + below bit ${nf(B)}`:''}`,Math.abs(all-steel-A-B)<1e-6*all]; })()}; }},
 {id:'pump',g:'well',n:'Pump output',d:'Triplex or duplex output per stroke',s:'Liner geometry',
  i:[O('t','Pump','tri',[['tri','Triplex, single acting'],['du','Duplex, double acting']]),I('d','Liner diameter','dia',6.5),I('L','Stroke length','dia',12),I('rod','Rod diameter (duplex)','dia',0),I('e','Volumetric efficiency','pct',97),I('spm','Pump speed','spm',100)],
  f(v){ const c=0.016387064, o=(v.t==='tri'?3*Math.PI/4*v.d**2*v.L:Math.PI/4*v.L*2*(2*v.d**2-v.rod**2))*c*v.e/100;
@@ -259,6 +294,13 @@ const CALCS = [
  f(v){ if(v.od>=v.D||v.id>=v.od) return {e:'Check the diameters: hole ID > pipe OD > pipe ID.'}; const h=capL(v.D),o=capL(v.od),i=capL(v.id);
   return {o:[['Annular velocity','spd',v.q/(h-o),1],['Annulus capacity','cap',h-o],['Pipe capacity','cap',i],['Open hole capacity','cap',h],['Closed-end displacement','cap',o],['Steel displacement (plain pipe)','cap',o-i],['Annulus volume','vol',(h-o)*v.L/1000],['Pipe volume','vol',i*v.L/1000]],
   w:[['Hole',`π/4 × (${v.D} × 0.0254)² × 1000`,`${nf(h)} L/m`],['Annulus',`${nf(h)} − ${nf(o)}`,`${nf(h-o)} L/m`],['Velocity',`${nf(v.q)} ÷ ${nf(h-o)}`,`${nf(v.q/(h-o))} m/min`]],n:['Steel displacement ignores tool joints. Use the pipe tally or data book figure for trip sheets.']}; }},
+{id:'idcap',g:'well',n:'ID from volume per length',d:'Work back to a pipe or hole ID from L/m, bbl/ft or a measured volume',s:'Geometry',
+ i:[O('m','What do you know?','cap',[['cap','Volume per length'],['tot','Volume and length']],{seg:1}),I('cap','Volume per length','cap',36.9,{when:v=>v.m==='cap'}),I('vol','Volume','vol',110,{when:v=>v.m==='tot'}),I('L','Length','len',3000,{when:v=>v.m==='tot'}),O('p','There is pipe inside (annulus)','n',[['n','No'],['y','Yes']],{chk:1}),I('od','OD of the pipe inside','dia',5,{when:v=>v.p==='y'})],
+ f(v){ if(v.m==='tot'&&!(v.L>0)) return {e:'Length must be above zero.'}; const c=v.m==='cap'?v.cap:v.vol*1000/v.L,o=v.p==='y'?v.od:0; if(!(c>0)) return {e:'The volume per length must be above zero.'}; const D=Math.sqrt(c/1000*4/Math.PI+(o*.0254)**2)/.0254,near=TUB.slice().sort((a,b)=>Math.abs(a[4]-D)-Math.abs(b[4]-D))[0];
+  return {o:[['Inside diameter','dia',D,1,D.toFixed(3),'in'],['Inside diameter','dia',D,1,(D*25.4).toFixed(1),'mm'],['Volume per length','cap',c]],
+  w:[...(v.m==='tot'?[['Volume per length',`${nf(v.vol)} × 1000 ÷ ${nf(v.L)}`,`${nf(c)} L/m`]]:[]),['ID',`√(${nf(c,5)} ÷ 1000 × 4 ÷ π${o?` + (${o} × 0.0254)²`:''}) ÷ 0.0254`,`${D.toFixed(3)} in`]],
+  c:[`Back again: ${nf(capL(D),5)}${o?` − ${nf(capL(o),5)}`:''} = ${nf(capL(D)-capL(o),5)} L/m`,Math.abs(capL(D)-capL(o)-c)<1e-6*c],
+  n:[Math.abs(near[4]-D)<.03?`Closest standard size: ${near[1]} in, ${near[2]} lb/ft ${TUBG[near[0]].toLowerCase()}, ID ${near[4]} in.`:'No standard tubular has an ID within 0.03 in of this. That is normal for open hole or a worn or tapered string.']}; }},
 {id:'trip',g:'well',n:'Trip fill',d:'Fill volume per stand and expected totals',s:'Geometry',
  i:[I('n','Stands to pull','num',20),I('L','Stand length','len',28.5),I('od','Pipe OD','dia',5),I('id','Pipe ID','dia',4.276),O('m','Pulling','dry',[['dry','Dry (open ended)'],['wet','Wet (pipe full, not returned)']]),I('po','Pump output','stk',19.6),I('tj','Tool joint allowance','pct',8)],
  f(v){ const o=capL(v.od),i=capL(v.id),d=(o-i)*(1+v.tj/100)+(v.m==='wet'?i:0),p=d*v.L/1000;
@@ -278,15 +320,15 @@ const CALCS = [
   w:[['PV',`${v.r600} − ${v.r300}`,`${nf(pv)} cP`],['YP',`${v.r300} − ${nf(pv)}`,`${nf(yp)} lb/100ft² × 0.4788 = ${nf(y(yp))} Pa`],['LSYP',`2 × ${v.r3} − ${v.r6}`,`${nf(ls)} lb/100ft² = ${nf(y(ls))} Pa`],['n pipe',`3.32 × log(${v.r600} ÷ ${v.r300})`,nf(n,3)],['n annulus',`0.657 × log(${v.r100} ÷ ${v.r3})`,nf(na,3)]],
   n:[bad?'Readings should fall as speed falls. One of these does not: check for a misread, a slipping bob or barite sag in the cup.':'',yp<0?'Negative YP: check the 600 and 300 readings.':''].filter(Boolean),flow:{pts,hb,pv,yp}}; }},
 {id:'hydraulics',g:'rheo',n:'ECD and hydraulics',d:'Annular loss, ECD, string and bit pressure by section',s:'API RP 13D (1995) power-law method',
- i:[MW,I('q','Flow rate','flow',2000,{cur:'q'}),I('tvd','TVD at bit','len',2500,{cur:'tvd'}),...[['r600',600,62],['r300',300,39],['r100',100,20],['r3',3,6]].map(a=>I(a[0],a[1]+' rpm','dial',a[2],{cur:a[0]})),ANN,STR,I('tfa','Bit TFA','area',0.7),I('cut','Cuttings in annulus','pct',0,{h:'By volume, density 2.60. Leave 0 for clean mud'})],
- f(v){ if(v.ann.some(r=>r.d>=r.D)) return {e:'Pipe OD must be smaller than hole ID in every annulus row.'};
+ i:[MW,I('q','Flow rate','flow',2000,{cur:'q'}),I('tvd','TVD at bit','len',2500,{cur:'tvd'}),...[['r600',600,62],['r300',300,39],['r100',100,20],['r3',3,6]].map(a=>I(a[0],a[1]+' rpm','dial',a[2],{cur:a[0]})),...WELL,I('tfa','Bit TFA','area',0.7),I('cut','Cuttings in annulus','pct',0,{h:'By volume, density 2.60. Leave 0 for clean mud'})],
+ f(v){ const g=wellGeo(v); if(g.e) return g;
   const na=.657*Math.log10(v.r100/v.r3),Ka=5.11*v.r100/Math.pow(170.2,na),np=3.32*Math.log10(v.r600/v.r300),Kp=5.11*v.r600/Math.pow(1022,np); if(!(na>0&&np>0)) return {e:'Check the dial readings: 600 must exceed 300, and 100 must exceed 3.'};
-  const A=v.ann.map(r=>annSec(r.D,r.d,r.L,v.q,v.mw,na,Ka)),P=v.str.map(r=>pipeSec(r.d,r.L,v.q,v.mw,np,Kp)),apl=sum(A,x=>x.dp),pl=sum(P,x=>x.dp),q=v.q*F.gpm,bit=v.mw*F.ppg*q*q/(10858*v.tfa**2)/F.psi;
+  const A=g.ann.map(r=>annSec(r.D,r.d,r.L,v.q,v.mw,na,Ka)),P=g.str.map(r=>pipeSec(r.d,r.L,v.q,v.mw,np,Kp)),apl=sum(A,x=>x.dp),pl=sum(P,x=>x.dp),q=v.q*F.gpm,bit=v.mw*F.ppg*q*q/(10858*v.tfa**2)/F.psi;
   const rm=v.mw*(1-v.cut/100)+2.6*v.cut/100,ecd=rm+apl/(G*v.tvd);
   return {o:[['ECD at bit','den',ecd,1],['Annular pressure loss','prs',apl],['Bottomhole circulating pressure','prs',G*ecd*v.tvd],['Drill string loss','prs',pl],['Bit pressure loss','prs',bit],['Estimated standpipe pressure','prs',apl+pl+bit],
-   ...A.flatMap((x,i)=>[[`Section ${i+1}: velocity (${x.reg})`,'spd',x.av],[`Section ${i+1}: loss`,'prs',x.dp]])],
-  w:[['n, K annulus',`0.657 × log(${v.r100} ÷ ${v.r3}); 5.11 × ${v.r100} ÷ 170.2ⁿ`,`${nf(na,3)}; ${nf(Ka,3)}`],...A.map((x,i)=>[`Section ${i+1}`,`Re ${nf(x.re)}, ${x.reg}`,`${nf(x.dp)} bar`]),...(v.cut?[['Mud with cuttings',`${denf(v.mw)} × ${1-v.cut/100} + 2.60 × ${v.cut/100}`,`${denf(rm)} SG`]]:[]),['ECD',`${denf(rm)} + ${nf(apl)} ÷ (0.0980665 × ${nf(v.tvd)})`,`${denf(ecd)} SG`]],
-  n:['Planning estimate: concentric pipe, no rotation, tool joints, MWD/motor loss, surface lines or downhole temperature and pressure effects. Use your hydraulics software and PWD for decisions near the limit.']}; }},
+   ...A.flatMap((x,i)=>[[`${segName(g.ann[i])}: velocity (${x.reg})`,'spd',x.av],[`${segName(g.ann[i])}: loss`,'prs',x.dp]])],
+  w:[['n, K annulus',`0.657 × log(${v.r100} ÷ ${v.r3}); 5.11 × ${v.r100} ÷ 170.2ⁿ`,`${nf(na,3)}; ${nf(Ka,3)}`],...A.map((x,i)=>[segName(g.ann[i]),`Re ${nf(x.re)}, ${x.reg}`,`${nf(x.dp)} bar`]),...(v.cut?[['Mud with cuttings',`${denf(v.mw)} × ${1-v.cut/100} + 2.60 × ${v.cut/100}`,`${denf(rm)} SG`]]:[]),['ECD',`${denf(rm)} + ${nf(apl)} ÷ (0.0980665 × ${nf(v.tvd)})`,`${denf(ecd)} SG`]],
+  n:[...(g.ris?['Booster flow in the riser is not included.']:[]),'Planning estimate: concentric pipe, no rotation, tool joints, MWD/motor loss, surface lines or downhole temperature and pressure effects. Use your hydraulics software and PWD for decisions near the limit.']}; }},
 {id:'bit',g:'rheo',n:'Bit hydraulics',d:'TFA, pressure loss, jet velocity, HSI and impact force',s:'Standard nozzle equation, Cd 0.95',
  i:[MW,I('q','Flow rate','flow',2000,{cur:'q'}),I('n','Number of nozzles','num',5),I('z','Nozzle size','n32',14),I('D','Bit size','dia',8.5)],
  f(v){ const t=v.n*Math.PI/4*(v.z/32)**2,q=v.q*F.gpm,W=v.mw*F.ppg,dp=W*q*q/(10858*t*t),vj=.3208*q/t,hp=dp*q/1714,im=W*q*vj/1932;
@@ -333,17 +375,23 @@ const CALCS = [
   w:[['Brine volume',v.basis==='NaCl'?`${v.vw} × (1 + 5.88×10⁻⁸ × ${nf(v.cl)}^1.2)`:`${v.vw} × 0.9982 ÷ ((1 − salt fraction) × ${denf(r.rho)})`,`${nf(r.vcw)} %`],['Corrected solids',`100 − ${nf(r.vcw)} − ${v.vo}`,`${nf(r.vs)} %`],['Average density',`(100 × ${denf(v.mw)} − ${nf(r.vcw)} × ${denf(r.rho)} − ${v.vo} × ${v.ro}) ÷ ${nf(r.vs)}`,denf(r.avg)],['LGS',`${nf(r.vs)} × (${v.rh} − ${denf(r.avg)}) ÷ (${v.rh} − ${v.rl})`,`${nf(r.lgs)} %`]],
   n:[r.lgs<0||r.hgs<-.05?'A negative result means the inputs disagree. A 1 % retort error moves LGS by about 2 %. Recheck mud weight, retort volume and entrained air.':'',v.vo>0?'Glycol boils over with the water and oil, so in a glycol mud the retort oil and water readings are both approximate.':''].filter(Boolean),
   c:[`Rebuild the density: ${denf(back)} SG against ${denf(v.mw)} measured`,Math.abs(back-v.mw)<1e-6],bar:[['Brine',r.vcw],['Oil',v.vo],['LGS',r.lgs],['HGS',r.hgs]]}; }},
-{id:'kcl',g:'wbm',n:'KCl level and top-up',d:'KCl from the strip meter or centrifuge, and sacks to reach target',s:ST+'; strip range from the maker\'s data',t:'potassium',
+{id:'kcl',g:'wbm',n:'KCl level and top-up',d:'KCl from the strip meter or centrifuge, and brine or big bags to reach target',s:ST+'; strip range from the maker\'s data; KCl brine density table at 20 °C',t:'potassium',
  i:[O('m','How did you measure potassium?','rq',[['rq','Strip meter'],['cent','Centrifuge'],['k','K⁺ known']],{seg:1}),
   I('rd','Meter reading, K⁺','gl',0.55,{when:v=>v.m==='rq',h:'As shown on the display, before dilution is allowed for'}),I('da','Filtrate taken','ml',1,{when:v=>v.m==='rq'}),I('db','Made up to','ml',100,{when:v=>v.m==='rq',h:'1 mL made up to 100 mL is the 100:1 dilution'}),
   I('cc','KCl from calibration curve','conc',105,{when:v=>v.m==='cent'}),I('cf','Filtrate in the tube','ml',7,{when:v=>v.m==='cent',h:'7 mL means undiluted'}),
-  I('k','Potassium K⁺ in filtrate','mgl',55000,{cur:'k',when:v=>v.m==='k'}),I('cl','Chloride in filtrate','mgl',60000,{cur:'cl'}),I('tg','Target KCl in water phase','conc',140),VOL,FW,sackIn],
- f(v){ const X=MM.KCl/MM.K,c=v.m==='rq'?v.rd*v.db/v.da*X:v.m==='cent'?v.cc*7/v.cf:v.k*X/1000,k=c*1000/X,rest=v.cl-k*MM.Cl/MM.K,m=Math.max(0,v.tg-c)*v.vol*v.fw/100,w=solve(x=>x/100*brineRho('KCl',x)*1000-c,0,24);
+  I('k','Potassium K⁺ in filtrate','mgl',55000,{cur:'k',when:v=>v.m==='k'}),I('cl','Chloride in filtrate','mgl',60000,{cur:'cl'}),I('tg','Target KCl in water phase','conc',140),VOL,FW,
+  O('ad','How will you add KCl?','br',[['br','Neat brine'],['bb','Big bags']],{seg:1}),I('rk','KCl brine density','den',1.15,{when:v=>v.ad==='br'}),I('bb','Big bag size','mass',1000,{when:v=>v.ad==='bb'})],
+ f(v){ const X=MM.KCl/MM.K,c=v.m==='rq'?v.rd*v.db/v.da*X:v.m==='cent'?v.cc*7/v.cf:v.k*X/1000,k=c*1000/X,rest=v.cl-k*MM.Cl/MM.K,Vw=v.vol*v.fw/100,br=v.ad==='br',low=c<v.tg,w=solve(x=>x/100*brineRho('KCl',x)*1000-c,0,24);
   if(v.m==='rq'&&v.db<v.da) return {e:'The made-up volume cannot be less than the filtrate taken.'}; if(v.m==='cent'&&v.cf>7) return {e:'The tube takes 7 mL of filtrate at most.'};
-  return {o:[['KCl in water phase','conc',c,1],['Potassium K⁺ in filtrate','mgl',k],['KCl, if the only salt','pct',w],['KCl to add','mass',m,1],['Sacks / big bags','num',m/v.sk],['Chloride not from KCl','mgl',rest]],
-  w:[...(v.m==='rq'?[['Dilution',`${v.db} ÷ ${v.da}`,`${nf(v.db/v.da)} times`],['K⁺ in filtrate',`${v.rd} g/L × ${nf(v.db/v.da)} × 1000`,`${nf(k)} mg/L`]]:v.m==='cent'?[['Dilution',`7 ÷ ${v.cf}`,`${nf(7/v.cf)} times`]]:[]),['KCl',v.m==='cent'?`${nf(v.cc)} × ${nf(7/v.cf)}`:`${nf(k)} × 1.9068 ÷ 1000`,`${nf(c)} kg/m³`],['To add',`(${nf(v.tg)} − ${nf(c)}) × ${nf(v.vol)} × ${v.fw/100}`,`${nf(m)} kg`],['Other chloride',`${nf(v.cl)} − ${nf(k)} × 0.9068`,`${nf(rest)} mg/L`]],
-  n:[v.m==='rq'&&(v.rd<.25||v.rd>1.2)?`The strips read 0.25 to 1.20 g/L. This is outside that, so do not use the result. Dilute ${v.rd>1.2?'more':'less'} and repeat.`:'',rest<-.05*v.cl?'More potassium than chloride accounts for: another potassium source (K₂CO₃, KOH, formate), a dilution slip or a test error.':rest>10000?'A good deal of the chloride is not from KCl. Do not run KCl on chlorides alone.':'','Kilograms are per volume of water phase, the way filtrate tests report it.'].filter(Boolean)}; }},
+  const wb=br?brineW('KCl',v.rk,24):0,cb=wb*v.rk*10; if(br&&!(wb>0)) return {e:'KCl brine lies between 1.00 and about 1.16 SG at 20 °C. Check the density.'}; if(br&&cb<=v.tg) return {e:`This brine holds only ${nf(cb)} kg/m³ of KCl. It cannot lift the mud to ${nf(v.tg)}.`};
+  const Vb=br&&low?Vw*(v.tg-c)/(cb-v.tg):0,m=low?br?Vb*cb:(v.tg-c)*Vw:0;
+  return {o:[['KCl in water phase','conc',c,1],...(br?[['Neat KCl brine to add','vol',Vb,1]]:[['KCl to add','mass',m,1],['Big bags','num',m/v.bb]]),['Potassium K⁺ in filtrate','mgl',k],['KCl, if the only salt','pct',w],...(br?[['KCl in that brine','mass',m],['KCl per volume of brine','conc',cb],['Mud volume after','vol',v.vol+Vb]]:[]),['Chloride not from KCl','mgl',rest]],
+  w:[...(v.m==='rq'?[['Dilution',`${v.db} ÷ ${v.da}`,`${nf(v.db/v.da)} times`],['K⁺ in filtrate',`${v.rd} g/L × ${nf(v.db/v.da)} × 1000`,`${nf(k)} mg/L`]]:v.m==='cent'?[['Dilution',`7 ÷ ${v.cf}`,`${nf(7/v.cf)} times`]]:[]),['KCl',v.m==='cent'?`${nf(v.cc)} × ${nf(7/v.cf)}`:`${nf(k)} × 1.9068 ÷ 1000`,`${nf(c)} kg/m³`],['Water phase',`${nf(v.vol)} × ${v.fw/100}`,`${nf(Vw)} m³`],
+   ...(br?[['KCl in the brine',`${nf(wb)} % × ${denf(v.rk)} × 10`,`${nf(cb)} kg/m³`]]:[]),...(low?[['To add',br?`${nf(Vw)} × (${nf(v.tg)} − ${nf(c)}) ÷ (${nf(cb)} − ${nf(v.tg)})`:`(${nf(v.tg)} − ${nf(c)}) × ${nf(Vw)}`,br?`${nf(Vb)} m³`:`${nf(m)} kg`]]:[]),['Other chloride',`${nf(v.cl)} − ${nf(k)} × 0.9068`,`${nf(rest)} mg/L`]],
+  c:br&&low?[`After adding: (${nf(c)} × ${nf(Vw)} + ${nf(cb)} × ${nf(Vb)}) ÷ ${nf(Vw+Vb)} = ${nf((c*Vw+cb*Vb)/(Vw+Vb))} kg/m³`,Math.abs((c*Vw+cb*Vb)/(Vw+Vb)-v.tg)<1e-6]:undefined,
+  n:[low?'':'Already at or above target. Nothing to add.',v.m==='rq'&&(v.rd<.25||v.rd>1.2)?`The strips read 0.25 to 1.20 g/L. This is outside that, so do not use the result. Dilute ${v.rd>1.2?'more':'less'} and repeat.`:'',rest<-.05*v.cl?'More potassium than chloride accounts for: another potassium source (K₂CO₃, KOH, formate), a dilution slip or a test error.':rest>10000?'A good deal of the chloride is not from KCl. Do not run KCl on chlorides alone.':'',Vb?`The brine adds ${nf(100*Vb/v.vol)} % volume. It dilutes polymers, glycol and mud weight, so treat those too.`:'','KCl figures are per volume of water phase, the way filtrate tests report it.'].filter(Boolean)}; }},
 {id:'glycol',g:'wbm',n:'Glycol by refractometer',d:'Brix of the retort liquid to % glycol, with your own calibration curve',s:'Calibration curve × retort liquid fraction',t:'glycol',blank:1,
+ plot(v){ const ok=x=>typeof x==='number'&&isFinite(x),p=v.cal.filter(q=>ok(q.x)&&ok(q.y)).sort((a,b)=>a.x-b.x); if(p.length<2||p.some((q,i)=>i&&(q.x===p[i-1].x||q.y<=p[i-1].y))) return null; const x=v.bx,z=p.length-1; if(!ok(x)||x<p[0].x||x>p[z].x) return {p}; let i=1; while(i<z&&p[i].x<x) i++; return {p,x,y:p[i-1].y+(p[i].y-p[i-1].y)*(x-p[i-1].x)/(p[i].x-p[i-1].x)}; },
  i:[I('bx','Brix of the retort liquid','brix',null),{k:'cal',l:'Your calibration curve',q:'rows',share:'gly',keep:1,h:'Saved on this phone. Make a new one for a new glycol or refractometer.',cols:[['x','Reading','brix'],['y','Glycol by volume','pct']],v:[{x:null,y:null},{x:null,y:null},{x:null,y:null}]},I('liq','Retort liquid in mud','pct',80,{cur:'vw',h:'Water and glycol together, as read in the receiver. Leave out any oil'}),I('tg','Target glycol in mud','pct',3),VOL],
  f(v){ const p=v.cal.slice().sort((a,b)=>a.x-b.x); if(p.length<2) return {e:'Enter at least two calibration points.'}; if(p.some((q,i)=>i&&q.x===p[i-1].x)) return {e:'Two calibration points have the same reading.'}; if(p.some((q,i)=>i&&q.y<=p[i-1].y)) return {e:'Glycol should rise with the reading at every calibration point. Check the curve.'};
   if(v.bx<p[0].x||v.bx>p[p.length-1].x) return {e:`The reading is outside your curve (${nf(p[0].x)} to ${nf(p[p.length-1].x)} °Brix). Add a standard that covers it.`};
@@ -353,9 +401,9 @@ const CALCS = [
   w:[['From the curve',`${a.y} + (${b.y} − ${a.y}) × (${v.bx} − ${a.x}) ÷ (${b.x} − ${a.x})`,`${nf(g)} %`],['In the mud',`${nf(g)} × ${v.liq} ÷ 100`,`${nf(m)} %`],...(add?[['To add',`${nf(v.vol)} × (${v.tg} − ${nf(m)}) ÷ (100 − ${v.tg})`,`${nf(add)} m³`]]:[])],
   c:add?[`After adding: ${nf(100*(v.vol*m/100+add)/(v.vol+add))} % glycol`,Math.abs(100*(v.vol*m/100+add)/(v.vol+add)-v.tg)<1e-6]:undefined,
   n:[N>2&&R<.99?'The curve is not close to a straight line. Recheck the standards.':'','Straight lines are drawn between your points.','Salt stays in the retort cup, so it does not affect the reading. Oil, lubricant or defoamer carried over does.'].filter(Boolean)}; }},
-{id:'ggts',g:'wbm',n:'Garrett Gas Train: sulphide',d:'Soluble sulphide in filtrate',s:'OFITE 151-00 manual; '+A1+' Annex A',t:'ggt-sulphide',
- i:[I('L','Darkened length on tube','num',200,{h:'In the units marked on the tube'}),O('f','Dräger tube','0.12',[['0.12','H₂S 100/a (factor 0.12)'],['1500','H₂S 0.2 %/A (factor 1500)'],['12','Older tube, factor 12'],['600','Older tube, factor 600']]),I('s','Filtrate actually used','ml',10)],
- f(v){ const r=v.L*+v.f/v.s; return {o:[['Sulphide in filtrate','mgl',r,1]],w:[['Sulphide',`${v.L} × ${v.f} ÷ ${v.s}`,`${nf(r)} mg/L`]],n:['Divide by the mL of filtrate you really injected, not always 10.','This is sulphide in the filtrate. It is not an air reading and says nothing about whether the area is safe.','Match the factor to the box of tubes in your hand.']}; }},
+{id:'ggts',g:'wbm',n:'Garrett Gas Train: sulphide',d:'H₂S in filtrate as ppm, and sulphide in mg/L',s:'OFITE 151-00 manual; '+A1+' Annex A',t:'ggt-sulphide',
+ i:[I('L','Darkened length on tube','num',200,{h:'In the units marked on the tube'}),O('f','Dräger tube','0.12',[['0.12','H₂S 100/a (factor 0.12)'],['1500','H₂S 0.2 %/A (factor 1500)'],['12','Older tube, factor 12'],['600','Older tube, factor 600']]),I('s','Filtrate actually used','ml',10),I('rf','Filtrate density','den',1,{h:'Leave 1.00 if you do not know it. KCl filtrate is about 1.05 to 1.10'})],
+ f(v){ const r=v.L*+v.f/v.s,h=r*(MM.S+2*1.008)/MM.S,p=h/v.rf; return {o:[['H₂S in filtrate','ppm',p,1],['Sulphide in filtrate','mgl',r,1],['H₂S in filtrate','mgl',h]],w:[['Sulphide',`${v.L} × ${v.f} ÷ ${v.s}`,`${nf(r)} mg/L`],['As H₂S',`${nf(r)} × 34.08 ÷ 32.06`,`${nf(h)} mg/L`],['As ppm',`${nf(h)} ÷ ${denf(v.rf)}`,`${nf(p)} ppm`]],n:['ppm here is by weight in the filtrate: mg of H₂S per kg. It is not ppm in air, so do not compare it with a gas detector or an exposure limit.','The scavenger calculator takes the sulphide figure in mg/L.','Divide by the mL of filtrate you really injected, not always 10.','It says nothing about whether the area is safe.','Match the factor to the box of tubes in your hand.']}; }},
 {id:'ggtc',g:'wbm',n:'Garrett Gas Train: carbonate',d:'Total soluble carbonates in filtrate',s:'OFITE 151-00 manual; '+A1+' Annex A',t:'ggt-carbonate',
  i:[I('L','Stain length on tube','num',1200,{h:'Include the faint blue tinge ahead of the purple'}),O('f','Dräger tube','2.5',[['2.5','CO₂ 100/a (factor 2.5)'],['25000','Older CO₂ 0.01 %/a (factor 25 000)']]),I('s','Filtrate actually used','ml',5)],
  f(v){ const r=v.L*+v.f/v.s; return {o:[['Total carbonates','mgl',r,1]],w:[['Carbonates',`${v.L} × ${v.f} ÷ ${v.s}`,`${nf(r)} mg/L`]],n:[r>1000?'Above 1000 mg/L is usually harmful.':r>500?'500 to 1000 mg/L: watch gels and trend.':'Up to 500 mg/L is not usually a problem.','Counts CO₂, CO₃²⁻ and HCO₃⁻ together.']}; }},
@@ -364,12 +412,13 @@ const CALCS = [
  f(v){ if(v.v7>v.v30) return {e:'The 7.5 min volume cannot be more than the 30 min volume.'}; const k=v.a==='half'?2:1,sp=k*(2*v.v7-v.v30),r=k*(v.v30-v.v7)/2.739;
   return {o:[['Filtrate, 30 min','ml',k*v.v30,1],['Spurt loss','ml',Math.max(0,sp)],['Static filtration rate (mL/√min)','num',r]],w:[['30 min',`${k} × ${v.v30}`,`${nf(k*v.v30)} mL`],['Spurt',`${k} × (2 × ${v.v7} − ${v.v30})`,`${nf(sp)} mL`],['Rate',`${k} × (${v.v30} − ${v.v7}) ÷ 2.739`,nf(r)]],n:sp<0?['Spurt works out negative, so it is shown as 0.']:[]}; }},
 {id:'mixwbm',g:'wbm',n:'Build WBM',d:'Recipe for a brine-based mud at a target weight',s:MB,
- i:[I('vol','Volume to build','vol',100),I('mw','Target mud weight','den',1.35),O('salt','Salt','KCl',[['KCl','KCl'],['NaCl','NaCl']]),I('w','Salt in water phase','pct',12),I('g','Glycol','pct',3,{h:'By volume of mud'}),I('rg','Glycol density','den',1.05),I('ad','Dry additives, total','conc',25,{h:'Polymers, starch, bridging and so on'}),I('ra','Dry additives density','den',1.5),...WMI],
+ i:[I('vol','Volume to build','vol',100),I('mw','Target mud weight','den',1.35),O('salt','Salt','KCl',[['KCl','KCl'],['NaCl','NaCl']]),O('src','KCl added as','br',[['br','Neat brine'],['dry','Dry KCl']],{seg:1,when:v=>v.salt==='KCl'}),I('rk','KCl brine density','den',1.15,{when:v=>v.salt==='KCl'&&v.src==='br'}),I('w','Salt in water phase','pct',12),I('g','Glycol','pct',3,{h:'By volume of mud'}),I('rg','Glycol density','den',1.05),I('ad','Dry additives, total','conc',25,{h:'Polymers, starch, bridging and so on'}),I('ra','Dry additives density','den',1.5),...WMI],
  f(v){ v=wmv(v); if(v.w>SAT[v.salt]) return {e:`${v.salt} saturates at about ${SAT[v.salt]} % by weight.`}; const rb=brineRho(v.salt,v.w),Va=v.ad/1000/v.ra,g=v.g/100,Vb=(v.rb*(1-g-Va)+g*v.rg+v.ad/1000-v.mw)/(v.rb-rb),B=1-g-Va-Vb,V=v.vol;
   if(B<-1e-9) return {e:`With no weight material this recipe already weighs ${denf((1-g-Va)*rb+g*v.rg+v.ad/1000)} SG. Raise the target or cut the salt.`}; if(Vb<=0) return {e:'No room left for brine: the target is too heavy for this weight material.'};
-  const ms=Vb*rb*v.w*10,mw=Vb*rb*(100-v.w)*10,back=(ms+mw+g*v.rg*1000+v.ad+B*v.rb*1000)/1000;
-  return {o:[['Fresh water','vol',mw/998.2*V,1],[v.salt,'mass',ms*V,1],wmO(v,B*v.rb*1000*V),['Glycol','vol',g*V],['Dry additives','mass',v.ad*V],['Brine density','den',rb],[v.salt+' per volume of mud','conc',ms],['Weight material per volume','conc',B*v.rb*1000]],
-  w:[['Brine fraction',`(${v.rb} × (1 − ${g} − ${nf(Va,3)}) + ${g} × ${v.rg} + ${v.ad/1000} − ${denf(v.mw)}) ÷ (${v.rb} − ${denf(rb)})`,nf(Vb,4)],['Weight material fraction',`1 − ${g} − ${nf(Va,3)} − ${nf(Vb,4)}`,nf(B,4)]],c:[`Rebuild the density: ${denf(back)} SG against ${denf(v.mw)}`,Math.abs(back-v.mw)<1e-6],n:['Salt is 100 % pure here. Divide by the purity on the bag if it matters.']}; }},
+  const br=v.salt==='KCl'&&v.src==='br',wb=br?brineW('KCl',v.rk,24):0; if(br&&!(wb>0)) return {e:'KCl brine lies between 1.00 and about 1.16 SG at 20 °C. Check the density.'}; if(br&&wb<v.w) return {e:`This brine is only ${nf(wb)} % KCl. It cannot make a ${nf(v.w)} % water phase.`};
+  const ms=Vb*rb*v.w*10,mw=Vb*rb*(100-v.w)*10,cb=wb*v.rk*10,nb=br?ms/cb:0,fw=mw-nb*v.rk*(100-wb)*10,back=(ms+mw+g*v.rg*1000+v.ad+B*v.rb*1000)/1000;
+  return {o:[['Fresh water','vol',Math.max(0,fw)/998.2*V,1],...(br?[['Neat KCl brine','vol',nb*V,1]]:[[v.salt,'mass',ms*V,1]]),wmO(v,B*v.rb*1000*V),['Glycol','vol',g*V],['Dry additives','mass',v.ad*V],...(br?[['KCl in that brine','mass',ms*V],['KCl per volume of neat brine','conc',cb]]:[]),[v.salt+' in water phase','conc',rb*v.w*10],['Water-phase density','den',rb],[v.salt+' per volume of mud','conc',ms],['Weight material per volume','conc',B*v.rb*1000]],
+  w:[['Brine fraction',`(${v.rb} × (1 − ${g} − ${nf(Va,3)}) + ${g} × ${v.rg} + ${v.ad/1000} − ${denf(v.mw)}) ÷ (${v.rb} − ${denf(rb)})`,nf(Vb,4)],['Weight material fraction',`1 − ${g} − ${nf(Va,3)} − ${nf(Vb,4)}`,nf(B,4)],...(br?[['Neat KCl brine',`${nf(ms)} kg/m³ ÷ ${nf(cb)} × ${nf(V)}`,`${nf(nb*V)} m³`],['Fresh water',`(${nf(mw)} − ${nf(nb*v.rk*(100-wb)*10)}) ÷ 998.2 × ${nf(V)}`,`${nf(fw/998.2*V)} m³`]]:[])],c:[`Rebuild the density: ${denf(back)} SG against ${denf(v.mw)}`,Math.abs(back-v.mw)<1e-6],n:[br?'Brine strength comes from its density at 20 °C, taken as pure KCl in water.':'Salt is 100 % pure here. Divide by the purity on the bag if it matters.']}; }},
 
 /* ================= OBM ================= */
 {id:'obmlime',g:'obm',n:'OBM alkalinity and lime',d:'Excess lime and top-up from whole-mud titration',s:A2,t:'obm-alkalinity',
@@ -393,10 +442,16 @@ const CALCS = [
   return {o:[[up?'Base oil to add':'Water to add','vol',add,1],...(up?[]:[['CaCl₂ to add','mass',salt/v.pu*100,1]]),['OWR now','num',now,0,`${nf(now)} / ${nf(100-now)}`],['Final volume','vol',vf],['Mud weight after','den',den]],
   w:[up?['Oil',`${nf(v.vol)} × (${v.vw} × ${v.t} ÷ ${100-v.t} − ${v.vo}) ÷ 100`,`${nf(add)} m³`]:['Water',`${nf(v.vol)} × (${v.vo} × ${100-v.t} ÷ ${v.t} − ${v.vw}) ÷ 100`,`${nf(add)} m³`],...(up?[]:[['Salt',`${nf(add)} × 998.2 × ${v.w} ÷ ${100-v.w} ÷ ${v.pu/100}`,`${nf(salt/v.pu*100)} kg`]])],
   c:[`New ratio: ${nf(100*(v.vol*v.vo/100+(up?add:0))/(v.vol*(v.vo+v.vw)/100+add))} % oil`,true],n:['Emulsifier, lime and viscosifier dilute too. Treat the added volume at programme concentration, then restore mud weight with Weight up.']}; }},
-{id:'wpsup',g:'obm',n:'Raise water-phase salinity',d:'CaCl₂ to lift the brine strength',s:MB,
- i:[VOL,I('vw','Retort water','pct',20,{cur:'vw'}),I('w1','CaCl₂ now, by weight','pct',20),I('w2','CaCl₂ target, by weight','pct',25),I('pu','CaCl₂ purity','pct',95),sackIn],
- f(v){ if(v.w2<=v.w1) return {e:'The target must be higher. To lower salinity, add water with Change oil / water ratio at 0 % salt.'}; if(v.w2>40) return {e:'40 % is about saturation. Stay below it.'}; const W=v.vol*v.vw/100*998.2,r=w=>w/(100-w),m=W*(r(v.w2)-r(v.w1))/v.pu*100;
-  return {o:[['CaCl₂ to add','mass',m,1],['Per volume of mud','conc',m/v.vol],['Sacks / big bags','num',m/v.sk]],w:[['Water in mud',`${nf(v.vol)} × ${v.vw/100} × 998.2`,`${nf(W)} kg`],['Salt',`${nf(W)} × (${v.w2}/${100-v.w2} − ${v.w1}/${100-v.w1}) ÷ ${v.pu/100}`,`${nf(m)} kg`]],n:[v.w2>35?'Above about 35 % there is little margin before salt drops out on cooling.':'','Add slowly at the hopper. CaCl₂ gives off heat as it dissolves.'].filter(Boolean)}; }},
+{id:'wpsup',g:'obm',n:'Raise water-phase salinity',d:'CaCl₂ in sacks, or strong CaCl₂ brine in litres',s:MB+'; CaCl₂ brine density equation',
+ i:[VOL,I('vw','Retort water','pct',20,{cur:'vw'}),I('w1','CaCl₂ now, by weight','pct',20),I('w2','CaCl₂ target, by weight','pct',25),O('ad','How will you add CaCl₂?','br',[['br','Brine'],['sk','Sacks']],{seg:1}),I('rk','CaCl₂ brine density','den',1.36,{when:v=>v.ad==='br'}),I('vo','Retort oil','pct',60,{cur:'vo',when:v=>v.ad==='br',h:'To show what the brine does to the oil / water ratio'}),I('pu','CaCl₂ purity','pct',95,{when:v=>v.ad==='sk'}),Object.assign({},sackIn,{when:v=>v.ad==='sk'})],
+ f(v){ if(v.w2<=v.w1) return {e:'The target must be higher. To lower salinity, add water with Change oil / water ratio at 0 % salt.'}; if(v.w2>40) return {e:'40 % is about saturation. Stay below it.'}; const W=v.vol*v.vw/100*998.2,r=w=>w/(100-w),n0=v.w2>35?['Above about 35 % there is little margin before salt drops out on cooling.']:[];
+  if(v.ad==='br'){ const wb=brineW('CaCl2',v.rk,45); if(!(wb>0)) return {e:'CaCl₂ brine lies between 1.00 and about 1.45 SG. Check the density.'}; if(wb<=v.w2) return {e:`This brine is only ${nf(wb)} % CaCl₂. It cannot lift the mud to ${nf(v.w2)} %.`};
+   const S=W*r(v.w1),Mb=(v.w2/100*(W+S)-S)/((wb-v.w2)/100),Vb=Mb/1000/v.rk,wn=v.vol*v.vw/100+Mb*(1-wb/100)/998.2,on=v.vol*v.vo/100,now=100*v.vo/(v.vo+v.vw),aft=100*on/(on+wn),back=100*(S+Mb*wb/100)/(W+S+Mb);
+   return {o:[['CaCl₂ brine to add','svol',Vb,1],['Per volume of mud','num',Vb*1000/v.vol,0,nf(Vb*1000/v.vol),'L/m³'],['CaCl₂ in the brine, by weight','pct',wb],['CaCl₂ added (100 %)','mass',Mb*wb/100],['Mud volume after','vol',v.vol+Vb],['OWR now','num',now,0,`${nf(now)} / ${nf(100-now)}`],['OWR after','num',aft,0,`${nf(aft)} / ${nf(100-aft)}`]],
+   w:[['Water in mud',`${nf(v.vol)} × ${v.vw/100} × 998.2`,`${nf(W)} kg`],['CaCl₂ in mud now',`${nf(W)} × ${v.w1} ÷ ${100-v.w1}`,`${nf(S)} kg`],['Brine, mass',`(${v.w2/100} × ${nf(W+S)} − ${nf(S)}) ÷ (${nf(wb/100,3)} − ${v.w2/100})`,`${nf(Mb)} kg`],['Brine, volume',`${nf(Mb)} ÷ ${denf(v.rk)}`,`${nf(Vb*1000)} L`]],
+   c:[`After adding: ${nf(S+Mb*wb/100)} ÷ ${nf(W+S+Mb)} = ${nf(back)} %`,Math.abs(back-v.w2)<1e-6],n:[...n0,'The brine brings water with it, so the oil / water ratio drops. Add emulsifier with it, and base oil if the ratio has to hold.','Brine strength is worked out from its density at about 25 °C, taken as pure CaCl₂.']}; }
+  const m=W*(r(v.w2)-r(v.w1))/v.pu*100;
+  return {o:[['CaCl₂ to add','mass',m,1],['Per volume of mud','conc',m/v.vol],['Sacks / big bags','num',m/v.sk]],w:[['Water in mud',`${nf(v.vol)} × ${v.vw/100} × 998.2`,`${nf(W)} kg`],['Salt',`${nf(W)} × (${v.w2}/${100-v.w2} − ${v.w1}/${100-v.w1}) ÷ ${v.pu/100}`,`${nf(m)} kg`]],n:[...n0,'Add slowly at the hopper. CaCl₂ gives off heat as it dissolves.']}; }},
 {id:'mixobm',g:'obm',n:'Build OBM',d:'Recipe for an invert mud at a target weight and OWR',s:MB,
  i:[I('vol','Volume to build','vol',100),I('mw','Target mud weight','den',1.5),I('t','Oil in oil + water','pct',80),I('w','CaCl₂ in water phase, by weight','pct',25),I('ro','Base oil density','den',0.8),I('ds','Dry additives, total','conc',45,{h:'Organoclay, lime, fluid loss, bridging'}),I('rs','Dry additives density','den',2),I('dl','Liquid additives, total','conc',25,{h:'Emulsifier, wetting agent'}),I('rl','Liquid additives density','den',0.95),...WMI],
  f(v){ v=wmv(v); if(v.w>=40) return {e:'Keep CaCl₂ below 40 %.'}; const k=(100-v.t)/v.t,rb=mixRho(0,v.w),s=v.w/100,Fv=1+k*.9982/((1-s)*rb),Gm=v.ro+k*.9982/(1-s),Va=v.ds/1000/v.rs+v.dl/1000/v.rl,Ma=(v.ds+v.dl)/1000,x=(v.rb*(1-Va)+Ma-v.mw)/(v.rb*Fv-Gm),B=1-x*Fv-Va,V=v.vol; if(x<=0) return {e:'The target is too heavy for this weight material.'}; if(B<-1e-9) return {e:`This recipe already weighs ${denf((1-Va)/Fv*Gm+Ma)} SG with no weight material.`};
@@ -495,6 +550,6 @@ function evalExpr(src, vars) {
   const r=add(); if(i<tk.length) throw Error('Something is left over at the end'); return r;
 }
 
-const api={U,toU,fromU,nf,denf,CALCS,GROUPS,TAB,SAT,WM,MM,brineRho,mixRho,wbmSolids,obmSolids,obmSalt,pfmf,annSec,pipeSec,hbFit,evalExpr,G,PPB,F,solve};
+const api={TUB,TUBG,wellGeo,WLAB,brineW,U,toU,fromU,nf,denf,CALCS,GROUPS,TAB,SAT,WM,MM,brineRho,mixRho,wbmSolids,obmSolids,obmSalt,pfmf,annSec,pipeSec,hbFit,evalExpr,G,PPB,F,solve};
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MudEngine = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

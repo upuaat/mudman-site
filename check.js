@@ -9,4 +9,5 @@ const M=E.MM,q=(a,b,n=1)=>n*a/b;const tr={'Soda ash':q(M.soda,M.Ca),'Sodium bica
 for(const r of C.TABLES.find(x=>x.id=='t-treat').r){const k=r[1]=='Lime'?q(M.lime,r[0].startsWith('CO')?M.CO3:M.HCO3):tr[r[1]];console.log(r[0],r[1],k.toFixed(3),(k/2853).toFixed(5),'|',r[2],r[3])}
 console.log('Cl>NaCl',M.NaCl/M.Cl,'KCl',M.KCl/M.Cl,'CaCl2',M.CaCl2/2/M.Cl,'K>KCl',M.KCl/M.K,'Ca>CaCl2',M.CaCl2/M.Ca,'CaCO3',100.087/M.Ca,'Na',M.NaCl/22.990);
 {const lim=Object.fromEntries(C.TABLES.find(x=>x.id=='t-screens').r.map(r=>[r[0],r[1].match(/[\d.]+/g).map(Number)]));for(const id of['t-xr','t-xl'])for(const r of C.TABLES.find(x=>x.id==id).r){const l=lim[r[1]];if(!l||+r[2]<l[0]-.5||+r[2]>l[1]+.5)m('screen D100 outside its API band',r,l)}}
+{const P={'20/94':18.936,'20/133':18.542,'13 3/8/61':12.359,'13 3/8/72':12.191,'12x':0,'9 5/8/53.5':8.379,'9 5/8/40':8.679,'11 3/4/47':10.844,'7/29':6.059,'7/32':5.969,'4 1/2/13.5':3.795};for(const r of C.TABLES.find(x=>x.id=='t-casing').r){const p=P[r[0].replace('\u00a0',' ')+'/'+r[1]];if(p&&+r[4]!==p)m('drift',r,p)}}
 console.log('tests',t.size,'fixes',f.size,'problems',b);

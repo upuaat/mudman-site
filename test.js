@@ -35,7 +35,7 @@ near('NaCl Cl',run('brinemake',{salt:'NaCl',by:'w',w:10}).g('Chloride'),64949,25
 for(const[w,s]of[[10,1.0831],[20,1.178]])near('CaCl2 '+w,E.brineRho('CaCl2',w),s,.004);
 // salinity build -> titrate -> recover round trip through build OBM
 r=run('mixobm',{vol:1,ds:0,dl:0});{const salt=r.g('CaCl₂'),w=r.g('Fresh')*99.82,o=r.g('Base oil')*100,cl=salt*1000/1.5652;const q=run('retortobm',{mw:1.5,vo:o,vw:w/.9982*.9982,clom:cl,ro:.8});near('OBM trip WC',q.g('Salt in'),25,.1);near('OBM trip LGS',q.g('Low'),0,.35);near('OBM OWR',q.g('Oil / w'),80,.1)}
-r=run('mixwbm',{vol:1,ad:0,g:0,salt:'KCl',w:12,mw:1.4});{const w=r.g('Fresh')*100,rho=E.brineRho('KCl',12);const q=run('retortwbm',{mw:1.4,vw:w,vo:0,cl:rho*.12*1e6*.47555,basis:'KCl'});near('WBM trip LGS',q.g('Low'),0,.05)}
+r=run('mixwbm',{vol:1,ad:0,g:0,salt:'KCl',src:'dry',w:12,mw:1.4});{const w=r.g('Fresh')*100,rho=E.brineRho('KCl',12);const q=run('retortwbm',{mw:1.4,vw:w,vo:0,cl:rho*.12*1e6*.47555,basis:'KCl'});near('WBM trip LGS',q.g('Low'),0,.05)}
 // influx round trips
 r=run('salt',{vol:200,fw:80,c1:60000,c2:(160*60000+20*19000)/180,ci:19000});near('influx',r.g('Influx'),20,1e-6);
 r=run('obmwater',{vol:100,o1:60,w1:15,o2:60/1.05,w2:20/1.05});near('water',r.g('Water'),5,1e-6);
@@ -52,6 +52,24 @@ near('comp w',run('emw',{ob:'wbm',ww:100}).g('Mud compress')/14.50377,3,1e-9);ne
 // barite is reported in MT only
 for(const id of['weightup','mixwbm','mixobm','lgsdil']){const d=run(id);near(id+' MT',d.o.find(o=>o[0]==='Barite')[1]==='mt'&&!d.o.some(o=>/Sack/.test(o[0]))?1:0,1,0);near(id+' CaCO3',run(id,{wm:'2.7'}).o.some(o=>o[0]==='Weight material'&&o[1]==='mass')?1:0,1,0)}
 near('MT value',E.toU('mt',12345,'MT'),12.345,1e-9);
+// well geometry, several casings, liner and riser: volumes worked separately with the 1029.4 and 1.9735 field constants
+{const P=[{od:5,id:4.276,z:3800},{od:6.5,id:2.8125,z:4000}],C3=[{t:'csg',D:18.73,z:700},{t:'csg',D:12.347,z:1800},{t:'csg',D:8.535,z:3300},{t:'oh',D:8.5,z:4000}],L=(D,d,l)=>(D*D-d*d)*.506707*l/1000;
+ const a=L(8.535,5,3300)+L(8.5,5,500)+L(8.5,6.5,200);near('3 csg',run('volumes',{sec:C3,pipe:P}).g('Annulus'),a,1e-3);near('any order',run('volumes',{sec:C3.slice().reverse(),pipe:P.slice().reverse()}).g('Annulus'),a,1e-3);
+ const ln=[{t:'csg',D:18.73,z:700},{t:'csg',D:12.347,z:1800},{t:'lin',D:8.535,z:3300,top:1700},{t:'oh',D:8.5,z:4000}];near('liner',run('volumes',{sec:ln,pipe:P}).g('Annulus'),L(12.347,5,1700)+L(8.535,5,1600)+L(8.5,5,500)+L(8.5,6.5,200),1e-3);
+ r=run('volumes',{sec:ln,pipe:P,ris:'y',rD:19.5,rz:350});near('riser',r.g('Annulus'),L(19.5,5,350)+L(12.347,5,1350)+L(8.535,5,1600)+L(8.5,5,500)+L(8.5,6.5,200),1e-3);near('riser only',r.g('Of which'),L(19.5,5,350),1e-3);
+ r=run('volumes',{sec:ln,pipe:[{od:5,id:4.276,z:3500}]});near('below bit',r.g('Below'),L(8.5,0,500),1e-3);near('str',r.g('String'),L(4.276,0,3500),1e-3);
+ near('wash oh',run('volumes',{sec:C3,pipe:P,wash:10}).g('Annulus')-a,L(8.5,0,700)*.1,1e-3);
+ near('gap',run('volumes',{sec:[{t:'csg',D:12.347,z:1800},{t:'lin',D:8.535,z:3300,top:2000}],pipe:[{od:5,id:4,z:3000}]}).e?1:0,1,0);near('too deep',run('volumes',{sec:C3,pipe:[{od:5,id:4,z:4500}]}).e?1:0,1,0);near('no fit',run('volumes',{sec:C3,pipe:[{od:9,id:4,z:3900}]}).e?1:0,1,0);
+ for(const id of['volumes','hydraulics'])near(id+' runs',run(id,{sec:ln,pipe:P,ris:'y'}).e?0:1,1,0)}
+// ID from capacity, every tubular both ways
+for(const t of E.TUB)near('ID '+t[1],run('idcap',{m:'cap',cap:t[4]**2*.506707}).g('Inside'),t[4],1e-3);near('ID ann',run('idcap',{m:'tot',vol:(12.25**2-25)*.506707,L:1000,p:'y',od:5}).g('Inside'),12.25,1e-3);
+near('20# 133 bbl/ft',18.73**2/1029.4,.3408,1e-4);
+// brines: 1.15 SG KCl, 1.36 SG CaCl2
+r=run('kcl',{m:'k',k:55000,tg:140,vol:200,fw:80,ad:'br',rk:1.15});near('kcl brine',r.g('Neat'),160*(140-104.872)/(257.013-140),.01);near('kcl bags',run('kcl',{m:'k',k:55000,tg:140,vol:200,fw:80,ad:'bb',bb:1000}).g('KCl to add'),(140-104.872)*160,.5);near('kcl done',run('kcl',{m:'k',k:80000,tg:140,ad:'br'}).g('Neat'),0,0);
+{const a=run('mixwbm',{src:'br'}),b=run('mixwbm',{src:'dry'});near('wbm same KCl',a.g('KCl in that'),b.g('KCl'),1e-6);near('wbm water',a.g('Fresh')*998.2+a.g('Neat')*1150-a.g('KCl in that'),b.g('Fresh')*998.2,1e-6);near('wbm barite',a.g('Barite'),b.g('Barite'),1e-6)}
+{const d=run('wpsup',{ad:'br',vol:100,vw:20,w1:20,w2:25,rk:1.36}),w=E.brineW('CaCl2',1.36,45),M=d.g('CaCl₂ brine')*1360,W=20*998.2,s=W*.25;near('wps brine',(s+M*w/100)/(W+s+M)*100,25,1e-6);near('CaCl2 1.36',w,37.2,.2);near('wps sk',run('wpsup',{ad:'sk',vol:100,vw:20,w1:20,w2:25,pu:100}).g('CaCl₂ to'),W*(1/3-.25),1e-6)}
+r=run('ggts',{L:200,f:'0.12',s:10});near('H2S',r.g('H₂S'),2.4*34.076/32.06,1e-9);
+{const c=E.CALCS.find(x=>x.id==='glycol'),q=c.plot({bx:4.5,cal:[{x:6,y:8},{x:0,y:0},{x:3,y:4},{x:null,y:null}]});near('plot y',q.y,6,1e-9);near('plot out',c.plot({bx:9,cal:[{x:6,y:8},{x:0,y:0}]}).y===undefined?1:0,1,0)}
 // evaluator
 for(const[e,x]of[['2+3*4^2',50],['-2^2',-4],['(1+2)*3/9',1],['sqrt(16)+log(100)',6],['min(3,a,5)',2],['2^-1',.5]])near(e,E.evalExpr(e,{a:2}),x,1e-12);
 for(const e of['alert(1)','a.b','2+','(2','constructor','2 2','__proto__','toString(1)']){let t=0;try{E.evalExpr(e,{a:1})}catch(_){t=1}near('reject '+e,t,1,0)}
