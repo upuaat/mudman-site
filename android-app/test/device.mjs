@@ -13,6 +13,8 @@ const nodes = () => { try { sh('uiautomator dump /sdcard/ui.xml'); } catch { ret
 async function tap(re, tries = 15) { let n = []; for (let i = 0; i < tries; i++) { n = nodes(); const x = n.find(y => re.test(y.t)); if (x) { sh(`input tap ${(x.b[0] + x.b[2]) >> 1} ${(x.b[1] + x.b[3]) >> 1}`); await zz(1200); return true; } await zz(1000); } console.log('not on screen:', re, n.map(x => x.t).filter(Boolean).slice(0, 40)); return false; }
 const top = () => (/topResumedActivity=.*?\s(\S+\/\S+)/.exec(sh('dumpsys activity activities')) || [, '?'])[1];
 
+const home = async () => { for (let i = 0; i < 4 && !top().startsWith(PKG); i++) { sh('input keyevent KEYCODE_BACK'); await zz(1200); } };
+const part = async (n, f) => { try { await f(); } catch (e) { ok(n + ' section ran to the end', false, e.message); shot('err-' + n); await home(); } };
 const dev = (await android.devices())[0]; dev.setDefaultTimeout(45000);
 const attach = async () => { const v = await dev.webView({pkg: PKG}), p = await v.page(); p.setDefaultTimeout(20000); return p; };
 const start = async () => { sh(`am start -W -n ${PKG}/.MainActivity`); await zz(3000); };
@@ -66,16 +68,17 @@ await p.locator('[data-act=wipe]').click(); await zz(300); await p.locator('[dat
 ok('erase works', await p.evaluate(k => !JSON.parse(localStorage.getItem('mudman-v1')).notes[k], NK));
 await goTo(p, setupHash); { const b = await p.locator('#rf').boundingBox(); ok('restore button is on the page', !!b); }
 await p.locator('#rf').scrollIntoViewIfNeeded(); await p.locator('#rf').tap().catch(() => p.locator('#rf').click()); await zz(2500); shot('05-restore-picker');
-ok('backup can be picked', await tap(/mudman-backup\.json/)); await zz(3000);
+ok('backup can be picked', await tap(/^mudman-backup\.json$/)); await zz(3000);
 let back = await p.evaluate(k => (JSON.parse(localStorage.getItem('mudman-v1')).notes[k] || '').length, NK); if (!back) { console.log('after pick:', await toast(p)); shot('05b'); }
 ok('restore brings everything back', back === has, back);
 
+await part('manuals', async () => {
 // add a PDF manual, draw it, open it in another app
 const objs = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 300]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>', null, '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'], st = 'BT /F1 30 Tf 40 150 Td (Test manual) Tj ET';
 objs[3] = `<</Length ${st.length}>>stream\n${st}\nendstream`; let pdf = '%PDF-1.4\n'; const off = []; objs.forEach((o, i) => { off.push(pdf.length); pdf += `${i + 1} 0 obj${o}endobj\n`; }); const x0 = pdf.length; pdf += `xref\n0 6\n0000000000 65535 f \n${off.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${x0}\n%%EOF`;
 fs.writeFileSync('/tmp/testmanual.pdf', pdf); adb('push', '/tmp/testmanual.pdf', '/sdcard/Download/testmanual.pdf'); sh('content call --uri content://media --method scan_volume --arg external_primary || true'); await zz(2000);
 await goTo(p, 'docs'); await p.evaluate(() => document.querySelector('[data-addk=man]').scrollIntoView()); await p.locator('label.pk').first().tap().catch(() => p.locator('label.pk').first().click()); await zz(2500); shot('06-pdf-picker');
-ok('PDF can be picked', await tap(/testmanual\.pdf/)); await zz(1000); await tap(/^(select|open)$/i, 2); await zz(3500);
+ok('PDF can be picked', await tap(/^testmanual\.pdf$/)); await zz(1000); await tap(/^(select|open)$/i, 2); await zz(3500);
 ok('PDF is listed', await p.evaluate(() => /testmanual/i.test(document.querySelector('#dl')?.innerText || '')), await toast(p));
 await p.evaluate(() => document.querySelector('#dl a')?.click()); await zz(4000); shot('07-pdf');
 ok('PDF page is drawn', await p.evaluate(() => { const c = document.querySelector('#pv canvas'); if (!c) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 100) n++; return n > 200; }));
@@ -83,7 +86,9 @@ await p.evaluate(() => { window.__c = []; const o = Capacitor.nativePromise; });
 await p.locator('[data-act=docout]').click(); await zz(3500); shot('08-open-elsewhere'); const t8 = top(), m8 = t8.startsWith(PKG) ? await toast(p) : ''; ok('open in another app hands the PDF over', !t8.startsWith(PKG), t8 + ' ' + m8);
 for (let i = 0; i < 3 && !top().startsWith(PKG); i++) { sh('input keyevent KEYCODE_BACK'); await zz(1500); }
 ok('handed-over copy is complete', sh(`run-as ${PKG} sh -c 'wc -c cache/shared/*'`).trim().startsWith(String(pdf.length)), sh(`run-as ${PKG} sh -c 'wc -c cache/shared/*'`).trim());
+});
 
+await part('timers', async () => {
 // copy, timer, screen stays on
 await goTo(p, setupHash); await p.locator('[data-act=backupcopy]').click().catch(() => {}); await zz(1500); console.log('copy of 1.5 MB says:', await toast(p));
 await goTo(p, 'calc-hydro'); await p.locator('[data-act=copyres]').click(); await zz(800); ok('copy result works', /copied/i.test(await toast(p)), await toast(p));
@@ -91,11 +96,15 @@ const awake = () => sh('dumpsys window').split('\n').some(l => /KEEP_SCREEN_ON/.
 const th = await p.evaluate(() => 'test-' + MudContent.TESTS.find(t => t.st.some(s => Array.isArray(s))).id); await goTo(p, th); const a0 = awake();
 await p.locator('button[data-tm]').first().click(); await zz(1500); shot('09-timer'); const a1 = awake(); ok('screen stays on while a timer runs', !a0 && a1, `${a0} > ${a1}`);
 await p.locator('button[data-tx]').first().click(); await zz(1200); ok('and is released afterwards', !awake());
+});
 
+await part('screens', async () => {
 // look of the other screens, sideways and light
 for (const h of ['calcs', 'log', 'chart']) { await goTo(p, h); await p.evaluate(() => scrollTo(0, 0)); await zz(500); shot('10-' + h); }
 await p.evaluate(() => scrollTo(0, document.body.scrollHeight)); await zz(500); shot('10-chart-bottom');
 sh('cmd uimode night no'); await goTo(p, 'home'); await zz(1200); shot('11-light'); sh('cmd uimode night yes'); await zz(1200); shot('12-dark');
+});
+
 ok('no page errors', errs.length === 0, errs.join(' || '));
 
 // the version that is actually handed over
