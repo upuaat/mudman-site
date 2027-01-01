@@ -1,0 +1,83 @@
+webview Mozilla/5.0 (Linux; Android 16; sdk_gphone64_x86_64 Build/BE2A.250530.026.F3; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/133.0.6943.137 Mobile Safari/537.36
+PASS opens in flight mode
+PASS no offline copy from the website is used
+PASS calculator answers match the web version | 54 calculators x 3 input sets
+PASS typing works | 1.50 => Still example numbers: True vertical depth; Pore pressure gradient (EMW).  Hydrostatic pressure 367.7 bar Pore pressure 318.7 bar Overbalance 49.0 bar Working Hydrostatic 0.0980665 × 1.500 × 2500 = 367.7 bar Pore 0.0980665 × 1.300 × 2500 = 318.7 bar  Check OK. Oilfield form: 0.052 × 12.5 ppg
+PASS entries survive a force-close
+PASS back button goes to the screen before
+note key calc-hydro
+PASS big entry loaded for the backup test | 1500010
+PASS phone asks where to save the backup
+PASS backup file exists | /sdcard/Documents:  /sdcard/Download: mudman-backup.json 
+/sdcard/Download/mudman-backup.json: 1 file pulled, 0 skipped. 100.0 MB/s (1500342 bytes in 0.014s)
+PASS backup file is complete | 1500342 bytes
+PASS cancelling a save says so | Not saved.
+PASS erase works
+PASS restore button is on the page
+PASS backup can be picked
+PASS restore brings everything back | 1500010
+/tmp/testmanual.pdf: 1 file pushed, 0 skipped. 8.5 MB/s (537 bytes in 0.000s)
+PASS PDF can be picked
+not on screen: /^(select|open)$/i [
+  'My manuals and data sheets · The Mud Man',
+  'The Mud Man',
+  'The Mud Man',
+  'Units',
+  'Metric',
+  'Oilfield',
+  '‹ My tools',
+  '‹ My tools',
+  'My manuals and data sheets',
+  'Files are copied into this app on this device. They are never uploaded and they open with no signal.',
+  'Add manuals',
+  'No file chosen',
+  'Add data sheets',
+  'No file chosen',
+  'Add other files',
+  'No file chosen',
+  'You can pick several at once. Check that your company allows its documents on this phone.',
+  'Manuals and procedures',
+  'testmanual 1 page, 1 kB',
+  'testmanual',
+  '1 page, 1 kB',
+  'Keep testmanual on Home',
+  '1 file, 1 kB. They are not in the backup file, and clearing browser data deletes them, so keep the originals.',
+  'Main',
+  'Home',
+  'Home',
+  'Calcs',
+  'Calcs',
+  'Tests',
+  'Tests',
+  'Problems',
+  'Problems',
+  'Mud Check',
+  'Mud Check'
+]
+PASS PDF is listed
+PASS PDF page is drawn
+PASS open in another app hands the PDF over | com.google.android.apps.docs/com.google.android.apps.viewer.PdfViewerActivity 
+PASS handed-over copy is complete | 537 cache/shared/testmanual.pdf
+copy of 1.5 MB says: Copy was blocked by the browser.
+PASS copy result works | Copied
+PASS timer starts and counts down
+PASS timer stops
+PASS follows the phone into dark mode while open | rgb(255, 255, 255) > rgb(11, 15, 20)
+PASS a theme picked in Settings wins
+PASS and Follow phone works again
+PASS turning the phone keeps your place
+PASS no page errors
+All files should be loaded. Notifying the device.
+PASS release build opens and responds | app.mudman.test/.MainActivity
+PASS release build does not crash | --------- beginning of crash
+01-01 16:46:13.153  5812  5824 E AndroidRuntime: FATAL EXCEPTION: UiAutomation
+01-01 16:46:13.153  5812  5824 E AndroidRuntime: PID: 5812
+01-01 16:46:13.153  5812  5824 E AndroidRuntime: java.lang.RuntimeException: Bad file descriptor
+01-01 16:46:13.153  5812  5824 E And
+PASS release build cannot be debugged
+PASS cloud backup is off
+PASS reached a timer button
+PASS screen can sleep normally with no timer
+PASS screen stays on while a timer runs
+PASS and can sleep again when it ends
+ALL PASSED
