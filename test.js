@@ -70,6 +70,12 @@ r=run('kcl',{m:'k',k:55000,tg:140,vol:200,fw:80,ad:'br',rk:1.15});near('kcl brin
 {const d=run('wpsup',{ad:'br',vol:100,vw:20,w1:20,w2:25,rk:1.36}),w=E.brineW('CaCl2',1.36,45),M=d.g('CaCl₂ brine')*1360,W=20*998.2,s=W*.25;near('wps brine',(s+M*w/100)/(W+s+M)*100,25,1e-6);near('CaCl2 1.36',w,37.2,.2);near('wps sk',run('wpsup',{ad:'sk',vol:100,vw:20,w1:20,w2:25,pu:100}).g('CaCl₂ to'),W*(1/3-.25),1e-6)}
 r=run('ggts',{L:200,f:'0.12',s:10});near('H2S',r.g('H₂S'),2.4*34.076/32.06,1e-9);
 {const c=E.CALCS.find(x=>x.id==='glycol'),q=c.plot({bx:4.5,cal:[{x:6,y:8},{x:0,y:0},{x:3,y:4},{x:null,y:null}]});near('plot y',q.y,6,1e-9);near('plot out',c.plot({bx:9,cal:[{x:6,y:8},{x:0,y:0}]}).y===undefined?1:0,1,0)}
+// LCM pill and loss rate
+{const a=.5067075*8.5**2*250/1000,mx=[{n:'a',c:80,r:2.6,s:25}];r=run('lcmpill',{D:8.5,od:0,L:250,mix:mx,mw:1.4});near('pill vol',r.g('Pill volume'),a,2e-4);near('pill mud',r.g('Mud needed'),a*(1-80/2600),2e-4);near('pill kg',r.g('Total LCM'),80*a,.02);near('pill SG',r.g('Pill weight'),1.4*(1-80/2600)+.08,1e-12);
+ r=run('lcmpill',{D:14,od:5,L:220,ex:10,mix:[{n:'a',c:19,r:2.2,s:25},{n:'b',c:28,r:2.7,s:25}]});const b=.5067075*(196-25)*220*1.1/1000;near('pill ann',r.g('Pill volume'),b,5e-4);near('two SG',r.g('Volume the'),b*(19/2200+28/2700),1e-5);
+ r=run('lcmpill',{by:'vol',vol:10,sp:'y',po:20});const S=(4.276**2*3600+2.8125**2*200)*.5067075/1000,c1=(72.25-42.25)*.5067075/1000,c2=(72.25-25)*.5067075/1000;near('first',r.g('First'),S*50,.1);near('all out',r.g('All the'),(S+10)*50,.1);{const c3=(8.535**2-25)*.5067075/1000;let x=10-c1*200,h=200;const u=Math.min(300,x/c2);h+=u;x-=u*c2;h+=x/c3;near('top',r.g('Top of'),3800-h,.1)}
+ near('too thick',run('lcmpill',{mix:[{n:'a',c:1700,r:2.7,s:25}]}).e?1:0,1,0);
+ const P=[{a:'c',lo:10},{a:'a',lo:1},{a:'b',lo:4}];r=run('lossrate',{dv:3,mn:30,ad:0,sf:0,dr:0,D:8.5,plan:P});near('loss',r.g('Downhole'),6,1e-12);near('step',r.step.x==='b'?1:0,1,0);near('type',r.o[1][4]==='Partial'?1:0,1,0);near('none',run('lossrate',{dv:3,mn:30,ret:'n',plan:P}).step.x==='c'?1:0,1,0);near('hole',run('lossrate',{dv:3,mn:60,dr:20,D:12.25,plan:[]}).g('Downhole'),3-.5067075*12.25**2*20/1000,1e-4);near('gain',/influx/.test(run('lossrate',{dv:-2,plan:[]}).e)?1:0,1,0)}
 // evaluator
 for(const[e,x]of[['2+3*4^2',50],['-2^2',-4],['(1+2)*3/9',1],['sqrt(16)+log(100)',6],['min(3,a,5)',2],['2^-1',.5]])near(e,E.evalExpr(e,{a:2}),x,1e-12);
 for(const e of['alert(1)','a.b','2+','(2','constructor','2 2','__proto__','toString(1)']){let t=0;try{E.evalExpr(e,{a:1})}catch(_){t=1}near('reject '+e,t,1,0)}
