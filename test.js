@@ -18,7 +18,7 @@ r=run('carbonate',{co:0,hc:100,t:0,fw:100,vol:1,r:'lime'});near('lime HCO3',r.g(
 // drillingformulas CCI: AV 140 ft/min, PV17 YP15, 9.2 ppg -> 1.14
 {const n=3.322*Math.log10(49/32);near('n',n,.61472,.001);r=run('cci',{pv:17,yp:15/2.088543,mw:9.2/8.345404,D:8.5,od:5,q:(()=>{const A=Math.PI/4*(8.5**2-25)*.64516;return A*140/3.28084})()});near('CCI',r.g('Carrying'),1.14,.005)}
 // classic barite: 1470(W2-W1)/(35-W2): 100 bbl 12->13 ppg
-r=run('weightup',{vol:100/6.289811,mw:12/8.345404,mw2:13/8.345404,rb:35/8.345404,fix:'start'});near('barite',r.g('Weight mat')*2.204623,1470/22*100,8);
+r=run('weightup',{vol:100/6.289811,mw:12/8.345404,mw2:13/8.345404,wm:'x',rb:35/8.345404,fix:'start'});near('barite',r.g('Weight mat')*2.204623,1470/22*100,8);
 // 0.052 hydrostatic, triplex .000243, annular velocity 24.5
 r=run('hydro',{mw:10/8.345404,tvd:10000/3.28084});near('hyd',r.g('Hydro')*14.50377,5195,2);
 r=run('pump',{d:6,L:12,e:100});near('trip',r.g('Output')*.006289811,.10498,.0001);
@@ -43,6 +43,15 @@ r=run('obmwater',{vol:100,o1:60,w1:15,o2:60/1.05,w2:20/1.05});near('water',r.g('
 near('rq K',run('kcl',{m:'rq',rd:.55,da:1,db:100}).g('Potassium'),55000,1e-6);near('rq KCl',run('kcl',{m:'rq',rd:.55,da:1,db:100}).g('KCl in'),104.87,.01);near('rq 50',run('kcl',{m:'rq',rd:1.1,da:2,db:100}).g('Potassium'),55000,1e-6);
 near('k known',run('kcl',{m:'k',k:55000}).g('KCl in'),104.87,.01);near('cent',run('kcl',{m:'cent',cc:35,cf:3.5}).g('KCl in'),70,1e-9);near('range lo',25*E.MM.KCl/E.MM.K,48,.5);near('range hi',120*E.MM.KCl/E.MM.K,229,.5);
 {const cal=[{x:0,y:0},{x:3,y:4},{x:6,y:8}];r=run('glycol',{bx:4.5,cal,liq:75,tg:6,vol:100});near('gly liq',r.g('Glycol in retort'),6,1e-9);near('gly mud',r.g('Glycol in mud'),4.5,1e-9);near('gly add',r.g('Glycol to'),100*1.5/94,1e-9);near('gly out',run('glycol',{bx:7,cal,liq:75,tg:6,vol:100}).e?1:0,1,0)}
+// FIT: published field form P = 0.052 x (EMW - MW) x TVD, and both directions agree
+r=run('emw',{m:'p',mw:10/8.345404,tg:14/8.345404,tvd:5000/3.28084});near('FIT psi',r.g('Surface pressure')*14.50377,.052*4*5000,2);
+near('FIT back',run('emw',{m:'e',mw:10/8.345404,p:r.g('Surface pressure'),tvd:5000/3.28084}).g('Equivalent')*8.345404,14,1e-9);
+near('comp w',run('emw',{ob:'wbm',ww:100}).g('Mud compress')/14.50377,3,1e-9);near('comp o',run('emw',{ob:'obm',oo:100,ow:0}).g('Mud compress')/14.50377,5,1e-9);
+{const a=run('emw',{ob:'obm',oo:60,ow:20,V:100}).g('Mud to pump'),b=run('emw',{ob:'wbm',ww:80,V:100}).g('Mud to pump');near('obm>wbm',a/b,3.64/2.44,1e-9)}
+{const a=run('emw',{cm:'csg',cv:.2,cp:50,cV:100,V:100,m:'e',p:50});near('csg',a.g('Mud to pump'),.2,1e-12)}
+// barite is reported in MT only
+for(const id of['weightup','mixwbm','mixobm','lgsdil']){const d=run(id);near(id+' MT',d.o.find(o=>o[0]==='Barite')[1]==='mt'&&!d.o.some(o=>/Sack/.test(o[0]))?1:0,1,0);near(id+' CaCO3',run(id,{wm:'2.7'}).o.some(o=>o[0]==='Weight material'&&o[1]==='mass')?1:0,1,0)}
+near('MT value',E.toU('mt',12345,'MT'),12.345,1e-9);
 // evaluator
 for(const[e,x]of[['2+3*4^2',50],['-2^2',-4],['(1+2)*3/9',1],['sqrt(16)+log(100)',6],['min(3,a,5)',2],['2^-1',.5]])near(e,E.evalExpr(e,{a:2}),x,1e-12);
 for(const e of['alert(1)','a.b','2+','(2','constructor','2 2','__proto__','toString(1)']){let t=0;try{E.evalExpr(e,{a:1})}catch(_){t=1}near('reject '+e,t,1,0)}
