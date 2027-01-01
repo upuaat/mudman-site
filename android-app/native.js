@@ -26,6 +26,9 @@ put(navigator, 'share', async o => { const f = o.files[0], N = 786432; // a mult
 put(navigator, 'wakeLock', {request: async () => { await call('awake', {on: true}); const L = [];
   return {addEventListener: (_, f) => L.push(f), release: async () => { L.forEach(f => f()); await call('awake', {on: false}); }}; }});
 
+// The phone went light or dark while the app was open. A theme picked in Settings still wins.
+let look; globalThis.mudDark = on => { if (!look) { look = document.createElement('style'); document.documentElement.append(look); } look.textContent = `:root{color-scheme:${on ? 'dark' : 'light'}}`; };
+
 // Some phones label .json files oddly and would grey out the backup in the file picker, so show all files there.
 document.addEventListener('click', e => { if (e.target && e.target.id === 'rf') e.target.accept = '*/*'; }, true);
 })();

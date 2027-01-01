@@ -1,5 +1,6 @@
 package app.mudman.test;
 
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
@@ -20,5 +21,12 @@ public class MainActivity extends BridgeActivity {
                 else moveTaskToBack(true);
             }
         });
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        boolean dark = (c.uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        if (getBridge() != null) getBridge().eval("window.mudDark&&mudDark(" + dark + ")", null);
     }
 }

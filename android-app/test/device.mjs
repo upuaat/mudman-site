@@ -92,7 +92,7 @@ await part('timers', async () => {
 // copy, timer, screen stays on
 await goTo(p, setupHash); await p.locator('[data-act=backupcopy]').click().catch(() => {}); await zz(1500); console.log('copy of 1.5 MB says:', await toast(p));
 await goTo(p, 'calc-hydro'); await p.locator('[data-act=copyres]').click(); await zz(800); ok('copy result works', /copied/i.test(await toast(p)), await toast(p));
-const awake = () => sh('dumpsys window').split('\n').some(l => /KEEP_SCREEN_ON/.test(l));
+const awake = () => sh('dumpsys window windows').split(/\n(?=\s*Window #)/).filter(b => b.split('\n')[0].includes(PKG)).some(b => /fl=.*KEEP_SCREEN_ON/.test(b));
 const th = await p.evaluate(() => 'test-' + MudContent.TESTS.find(t => t.st.some(s => Array.isArray(s))).id); await goTo(p, th); const a0 = awake();
 await p.locator('button[data-tm]').first().click(); await zz(1500); shot('09-timer'); const a1 = awake(); ok('screen stays on while a timer runs', !a0 && a1, `${a0} > ${a1}`);
 await p.locator('button[data-tx]').first().click(); await zz(1200); ok('and is released afterwards', !awake());
@@ -102,14 +102,17 @@ await part('screens', async () => {
 // look of the other screens, sideways and light
 for (const h of ['calcs', 'log', 'chart']) { await goTo(p, h); await p.evaluate(() => scrollTo(0, 0)); await zz(500); shot('10-' + h); }
 await p.evaluate(() => scrollTo(0, document.body.scrollHeight)); await zz(500); shot('10-chart-bottom');
-sh('cmd uimode night no'); await goTo(p, 'home'); await zz(1200); shot('11-light'); sh('cmd uimode night yes'); await zz(1200); shot('12-dark');
+sh('cmd uimode night no'); await goTo(p, 'home'); await zz(1200); shot('11-light'); const bg = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor), b1 = await bg(); sh('cmd uimode night yes'); await zz(1500); shot('12-dark'); const b2 = await bg();
+ok('follows the phone into dark mode while open', b1 === 'rgb(255, 255, 255)' && b2 === 'rgb(11, 15, 20)', b1 + ' > ' + b2);
+await goTo(p, setupHash); await p.locator('[data-theme-set=light]').click(); await zz(500); ok('a theme picked in Settings wins', await bg() === 'rgb(255, 255, 255)'); await p.locator('[data-theme-set=auto]').click(); await zz(500); ok('and Follow phone works again', await bg() === 'rgb(11, 15, 20)');
+sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1'); await goTo(p, 'calc-hydro'); await zz(2000); shot('13-sideways'); ok('turning the phone keeps your place', await p.evaluate(() => location.hash) === '#calc-hydro'); sh('settings put system user_rotation 0'); await zz(1500);
 });
 
-ok('no page errors', errs.length === 0, errs.join(' || '));
+const real = errs.filter(e => !/Not saved\.|Not copied\./.test(e)); // those two are the cancelled save and the oversized copy above
+ok('no page errors', real.length === 0, real.join(' || '));
 
 // the version that is actually handed over
 if (rel) { adb('uninstall', PKG); adb('install', rel); sh('logcat -c'); await start(); await zz(3000); shot('20-release-home');
-  const n = nodes(); ok('release build opens', top().startsWith(PKG) && n.some(x => /calc/i.test(x.t)), top()); const lc = sh('logcat -d -b crash'); ok('release build does not crash', !lc.includes(PKG), lc.slice(0, 300));
-  await tap(/^calcs$/i); await zz(800); shot('21-release-calcs');
+  ok('release build opens and responds', top().startsWith(PKG) && await tap(/^calcs$/i) && await tap(/^hydrostatic pressure/i), top()); shot('21-release-calc'); const lc = sh('logcat -d -b crash'); ok('release build does not crash', !lc.includes(PKG), lc.slice(0, 300));
   ok('release build cannot be debugged', !/DEBUGGABLE/.test(sh(`dumpsys package ${PKG}`).split('\n').filter(l => /^\s*flags=/.test(l)).join())); ok('cloud backup is off', !/ALLOW_BACKUP/.test(sh(`dumpsys package ${PKG}`).split('\n').filter(l => /^\s*(pkgF|f)lags=/.test(l)).join())); }
 fs.writeFileSync(`${OUT}/results.txt`, R.join('\n') + '\n'); console.log(bad ? `${bad} FAILED` : 'ALL PASSED'); process.exit(bad ? 1 : 0);
