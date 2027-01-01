@@ -1,0 +1,7 @@
+{
+  "appId": "app.mudman.test",
+  "appName": "Mud Man Test",
+  "webDir": "www",
+  "backgroundColor": "#0b0f14",
+  "loggingBehavior": "debug"
+}

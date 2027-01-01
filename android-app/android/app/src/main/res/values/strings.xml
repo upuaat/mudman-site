@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Mud Man Test</string>
+    <string name="title_activity_main">Mud Man Test</string>
+    <string name="package_name">app.mudman.test</string>
+    <string name="custom_url_scheme">app.mudman.test</string>
+</resources>

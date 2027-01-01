@@ -1,0 +1,9 @@
+{
+  "name": "mudman-android",
+  "private": true,
+  "version": "1.9.2",
+  "description": "Android wrapper for The Mud Man web app",
+  "scripts": { "prepare-www": "node prepare.mjs", "sync": "node prepare.mjs && cap sync android" },
+  "dependencies": { "@capacitor/android": "9.2.1", "@capacitor/core": "9.2.1" },
+  "devDependencies": { "@capacitor/cli": "9.2.1" }
+}
