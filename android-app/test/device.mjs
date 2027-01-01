@@ -93,9 +93,10 @@ await part('timers', async () => {
 await goTo(p, setupHash); await p.locator('[data-act=backupcopy]').click().catch(() => {}); await zz(1500); console.log('copy of 1.5 MB says:', await toast(p));
 await goTo(p, 'calc-hydro'); await p.locator('[data-act=copyres]').click(); await zz(800); ok('copy result works', /copied/i.test(await toast(p)), await toast(p));
 const awake = () => sh('dumpsys window windows').split(/\n(?=\s*Window #)/).filter(b => b.split('\n')[0].includes(PKG)).some(b => /fl=.*KEEP_SCREEN_ON/.test(b));
+const why = n => console.log(n, sh('dumpsys window windows').split('\n').map((l, i, a) => /KEEP_SCREEN_ON/.test(l) ? [...a.slice(0, i)].reverse().find(x => /Window #/.test(x))?.trim().slice(0, 110) + ' :: ' + l.trim().slice(0, 160) : 0).filter(Boolean).join('\n   '), '\n  power:', sh('dumpsys power | grep -iE "SCREEN_BRIGHT|stay_on|mStayOn|WindowManager" || true').trim().slice(0, 500)); why('before timer');
 const th = await p.evaluate(() => 'test-' + MudContent.TESTS.find(t => t.st.some(s => Array.isArray(s))).id); await goTo(p, th); const a0 = awake();
 await p.locator('button[data-tm]').first().click(); await zz(1500); shot('09-timer'); const a1 = awake(); ok('screen stays on while a timer runs', !a0 && a1, `${a0} > ${a1}`);
-await p.locator('button[data-tx]').first().click(); await zz(1200); ok('and is released afterwards', !awake());
+await p.locator('button[data-tx]').first().click(); await zz(1200); why('after timer'); ok('and is released afterwards', !awake());
 });
 
 await part('screens', async () => {
