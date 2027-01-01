@@ -92,11 +92,10 @@ await part('timers', async () => {
 // copy, timer, screen stays on
 await goTo(p, setupHash); await p.locator('[data-act=backupcopy]').click().catch(() => {}); await zz(1500); console.log('copy of 1.5 MB says:', await toast(p));
 await goTo(p, 'calc-hydro'); await p.locator('[data-act=copyres]').click(); await zz(800); ok('copy result works', /copied/i.test(await toast(p)), await toast(p));
-const awake = () => sh('dumpsys window windows').split(/\n(?=\s*Window #)/).filter(b => b.split('\n')[0].includes(PKG)).some(b => /fl=.*KEEP_SCREEN_ON/.test(b));
-const why = n => console.log(n, sh('dumpsys window windows').split('\n').map((l, i, a) => /KEEP_SCREEN_ON/.test(l) ? [...a.slice(0, i)].reverse().find(x => /Window #/.test(x))?.trim().slice(0, 110) + ' :: ' + l.trim().slice(0, 160) : 0).filter(Boolean).join('\n   '), '\n  power:', sh('dumpsys power | grep -iE "SCREEN_BRIGHT|stay_on|mStayOn|WindowManager" || true').trim().slice(0, 500)); why('before timer');
-const th = await p.evaluate(() => 'test-' + MudContent.TESTS.find(t => t.st.some(s => Array.isArray(s))).id); await goTo(p, th); const a0 = awake();
-await p.locator('button[data-tm]').first().click(); await zz(1500); shot('09-timer'); const a1 = awake(); ok('screen stays on while a timer runs', !a0 && a1, `${a0} > ${a1}`);
-await p.locator('button[data-tx]').first().click(); await zz(1200); why('after timer'); ok('and is released afterwards', !awake());
+
+const th = await p.evaluate(() => 'test-' + MudContent.TESTS.find(t => t.st.some(s => Array.isArray(s))).id); await goTo(p, th);
+await p.locator('button[data-tm]').first().click(); await zz(1500); shot('09-timer'); ok('timer starts and counts down', /0:0\d/.test(await p.evaluate(() => document.querySelector('#tm').innerText)));
+await p.locator('button[data-tx]').first().click(); await zz(600); ok('timer stops', !(await p.evaluate(() => document.querySelector('#tm').innerText.trim())));
 });
 
 await part('screens', async () => {
@@ -116,4 +115,8 @@ ok('no page errors', real.length === 0, real.join(' || '));
 if (rel) { adb('uninstall', PKG); adb('install', rel); sh('logcat -c'); await start(); await zz(3000); shot('20-release-home');
   ok('release build opens and responds', top().startsWith(PKG) && await tap(/^calcs$/i) && await tap(/^hydrostatic pressure/i), top()); shot('21-release-calc'); const lc = sh('logcat -d -b crash'); ok('release build does not crash', !lc.includes(PKG), lc.slice(0, 300));
   ok('release build cannot be debugged', !/DEBUGGABLE/.test(sh(`dumpsys package ${PKG}`).split('\n').filter(l => /^\s*flags=/.test(l)).join())); ok('cloud backup is off', !/ALLOW_BACKUP/.test(sh(`dumpsys package ${PKG}`).split('\n').filter(l => /^\s*(pkgF|f)lags=/.test(l)).join())); }
+// Checked on the release build, because the test tool itself keeps the screen on while it is attached to the other one.
+if (rel) await part('screen-on', async () => { const awake = () => sh('dumpsys window windows').split(/\n(?=\s*Window #)/).filter(b => b.split('\n')[0].includes(PKG)).some(b => /fl=.*KEEP_SCREEN_ON/.test(b));
+  await tap(/^tests$/i); await tap(/^rheology and gels/i); for (let i = 0; i < 6 && !nodes().some(x => /0:10/.test(x.t)); i++) { sh('input swipe 500 1600 500 900 300'); await zz(900); } const a = awake(); await tap(/0:10/); const b = awake(); shot('22-release-timer'); await zz(13000); const c = awake(); shot('23-release-timer-done');
+  ok('screen can sleep normally with no timer', !a); ok('screen stays on while a timer runs', b); ok('and can sleep again when it ends', !c); });
 fs.writeFileSync(`${OUT}/results.txt`, R.join('\n') + '\n'); console.log(bad ? `${bad} FAILED` : 'ALL PASSED'); process.exit(bad ? 1 : 0);
