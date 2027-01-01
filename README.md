@@ -1,4 +1,4 @@
-# The Mud Man 1.7
+# The Mud Man 1.8
 
 Drilling fluids field app. Plain HTML and JavaScript: no build step, no server, no accounts. Entries stay on the phone.
 
