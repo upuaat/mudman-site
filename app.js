@@ -1,7 +1,7 @@
 /* The Mud Man: screens, storage, timers, mud log and user-made tools. */
 (() => {
 'use strict';
-const VERSION='1.6', E=MudEngine, C=MudContent, {U,toU,fromU,nf,CALCS,GROUPS}=E;
+const VERSION='1.6.1', E=MudEngine, C=MudContent, {U,toU,fromU,nf,CALCS,GROUPS}=E;
 const $=(s,r=document)=>r.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const star='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.500l2.600 5.400 5.900.800-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.800z"/></svg>';
@@ -54,7 +54,7 @@ function beam(){ const g=BG(),y=70; let t=''; for(let i=16;i<=48;i++){ const r=i
   <g id="rider"><rect x="-16" y="${y-13}" width="32" height="44" rx="7" fill="var(--ac)"/><path d="M0 ${y-7}v32" stroke="var(--on)" stroke-width="3.5"/></g></svg>`; }
 function setBeam(r,quiet){ S.beam=r; const g=$('#rider'); if(!g) return; g.setAttribute('transform',`translate(${BX(r)})`); $('#rd').innerHTML=[[nf(r,r<1?2:3),'SG'],[nf(r*8.345404,3),'ppg'],[nf(r*.980665,3),'bar per 10 m'],[nf(r*.4335275,3),'psi/ft']].map(a=>`<div><b>${a[0]}</b>${a[1]}</div>`).join(''); $('#bmr').setAttribute('aria-valuetext',r.toFixed(2)+' SG'); document.querySelectorAll('[data-cv]').forEach(e=>{ if(e!==document.activeElement) e.value=show(r*+e.dataset.cv); }); if(!quiet) save(); }
 function vHome(){ const a=ALL(),fv=S.fav.map(k=>a.find(x=>x.k===k)).filter(Boolean),rc=S.recent.filter(k=>!S.fav.includes(k)).map(k=>a.find(x=>x.k===k)).filter(Boolean).slice(0,4),L=S.log[S.log.length-1];
-  app.innerHTML=`<section class="hero"><div>${HERO}<h1>Drilling Fluids Essential Toolkit</h1></div></section>
+  app.innerHTML=`<section class="hero"><div>${HERO}<h1>Drilling Fluids Essential Toolkit</h1><a class="ver" href="#about" aria-label="Version ${VERSION}, about this app">v${VERSION}</a></div></section>
   <input class="find" id="find" type="search" placeholder="Search calcs, tests, problems, tables" aria-label="Search" autocomplete="off"><div id="hits"></div>
   <div id="hm"><div class="tiles">${[['calcs','Calculators',CALCS.length+1+S.my.length],['tests','Tests',C.TESTS.length+S.proc.length],['fixes','Problems',C.FIXES.length],['log','Mud log','Daily checks']].map(t=>`<a href="#${t[0]}">${navIc(t[0])}<span><b>${t[1]}</b><span>${t[2]}</span></span></a>`).join('')}</div><div class="cols"><section class="sec"><h2>My Shortcuts</h2>${fv.length?`<ul class="list">${fv.map(x=>item(x.h,x.n,x.d,x.k)).join('')}</ul>`:'<p class="mut">Tap the star on any tool to keep it here.</p>'}</section>
   <div>${rc.length?`<section class="sec"><h2>Recently used</h2><ul class="list">${rc.map(x=>item(x.h,x.n,x.d,x.k)).join('')}</ul></section>`:''}

@@ -1,6 +1,6 @@
 /* Keeps the whole app on the phone. Change V with every release so phones pick up the new files.
    The PDF reader sits in its own cache (P), so it is not downloaded again with each release. */
-const V = 'mudman-1.6', FILES = ['./', 'index.html', 'engine.js', 'content.js', 'app.js', 'manifest.webmanifest', 'favicon.svg', 'icon-192.png', 'icon-512.png', 'icon-mask.png'];
+const V = 'mudman-1.6.1', FILES = ['./', 'index.html', 'engine.js', 'content.js', 'app.js', 'manifest.webmanifest', 'favicon.svg', 'icon-192.png', 'icon-512.png', 'icon-mask.png'];
 const P = 'pdfjs-4.10.38', PDF = ['pdf/pdf.min.js', 'pdf/pdf.worker.min.js', 'pdf/fonts/FoxitDingbats.pfb', 'pdf/fonts/FoxitFixed.pfb', 'pdf/fonts/FoxitFixedBold.pfb', 'pdf/fonts/FoxitFixedBoldItalic.pfb', 'pdf/fonts/FoxitFixedItalic.pfb', 'pdf/fonts/FoxitSerif.pfb', 'pdf/fonts/FoxitSerifBold.pfb', 'pdf/fonts/FoxitSerifBoldItalic.pfb', 'pdf/fonts/FoxitSerifItalic.pfb', 'pdf/fonts/FoxitSymbol.pfb', 'pdf/fonts/LiberationSans-Bold.ttf', 'pdf/fonts/LiberationSans-BoldItalic.ttf', 'pdf/fonts/LiberationSans-Italic.ttf', 'pdf/fonts/LiberationSans-Regular.ttf'];
 self.addEventListener('install', e => e.waitUntil(Promise.all([
   caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))),
