@@ -47,9 +47,10 @@ await goTo(p, 'calcs'); await goTo(p, 'calc-hydro'); sh('input keyevent KEYCODE_
 ok('back button goes to the screen before', await p.evaluate(() => location.hash) === '#calcs');
 
 // save a backup through Android's own file picker
-await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('mudman-v1')); s.notes = {zz: 'æøå CaCl₂ ' + 'x'.repeat(1500000)}; localStorage.setItem('mudman-v1', JSON.stringify(s)); window.onpagehide = null; });
-sh(`am force-stop ${PKG}`); await start(); p = await attach(); p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
-const has = await p.evaluate(() => (JSON.parse(localStorage.getItem('mudman-v1')).notes.zz || '').length); ok('big entry loaded for the backup test', has > 1e6, has);
+await goTo(p, 'calc-hydro');
+await p.evaluate(() => { const t = document.querySelector('#app textarea[data-note], #app [data-note]'); t.value = 'æøå CaCl₂ ' + 'x'.repeat(1500000); t.dispatchEvent(new Event('input', {bubbles: true})); }); await zz(1500);
+const NK = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mudman-v1')).notes)[0]); console.log('note key', NK);
+const has = await p.evaluate(k => (JSON.parse(localStorage.getItem('mudman-v1')).notes[k] || '').length, NK); ok('big entry loaded for the backup test', has > 1e6, has);
 await goTo(p, 'setup'); let hs = await p.evaluate(() => !!document.querySelector('[data-act=backup]'));
 if (!hs) { await p.evaluate(() => { const a = [...document.querySelectorAll('a')].find(x => /settings/i.test(x.textContent)); a && a.click(); }); await goTo(p, 'home'); const h = await p.evaluate(() => [...document.querySelectorAll('a')].find(x => /settings|backup/i.test(x.textContent))?.getAttribute('href')); await goTo(p, h.slice(1)); }
 shot('03-settings'); const setupHash = await p.evaluate(() => location.hash.slice(1));
@@ -57,16 +58,16 @@ await p.locator('[data-act=backup]').click(); await zz(2500); shot('04-save-pick
 ok('phone asks where to save the backup', await tap(/^save$/i)); await zz(2000);
 let f = sh('ls /sdcard/Download /sdcard/Documents 2>/dev/null'); ok('backup file exists', /mudman-backup.*\.json/.test(f), f.replace(/\n/g, ' '));
 adb('pull', '/sdcard/Download/mudman-backup.json', `${OUT}/backup.json`); const B = JSON.parse(fs.readFileSync(`${OUT}/backup.json`, 'utf8'));
-ok('backup file is complete', B.notes.zz.length === has && B.notes.zz.startsWith('æøå CaCl₂'), fs.statSync(`${OUT}/backup.json`).size + ' bytes'); fs.rmSync(`${OUT}/backup.json`);
+ok('backup file is complete', (B.notes[NK] || '').length === has && (B.notes[NK] || '').startsWith('æøå CaCl₂'), fs.statSync(`${OUT}/backup.json`).size + ' bytes'); fs.rmSync(`${OUT}/backup.json`);
 // cancelling must not claim success
 await p.locator('[data-act=backup]').click(); await zz(2500); for (let i = 0; i < 3 && !top().startsWith(PKG); i++) { sh('input keyevent KEYCODE_BACK'); await zz(1200); } ok('cancelling a save says so', /not saved/i.test(await toast(p)), await toast(p));
 // wipe, then restore through the picker
 await p.locator('[data-act=wipe]').click(); await zz(300); await p.locator('[data-act=wipe]').click(); await zz(1200);
-ok('erase works', await p.evaluate(() => !JSON.parse(localStorage.getItem('mudman-v1')).notes.zz));
+ok('erase works', await p.evaluate(k => !JSON.parse(localStorage.getItem('mudman-v1')).notes[k], NK));
 await goTo(p, setupHash); { const b = await p.locator('#rf').boundingBox(); ok('restore button is on the page', !!b); }
 await p.locator('#rf').scrollIntoViewIfNeeded(); await p.locator('#rf').tap().catch(() => p.locator('#rf').click()); await zz(2500); shot('05-restore-picker');
 ok('backup can be picked', await tap(/mudman-backup\.json/)); await zz(3000);
-let back = await p.evaluate(() => (JSON.parse(localStorage.getItem('mudman-v1')).notes.zz || '').length); if (!back) { console.log('after pick:', await toast(p)); shot('05b'); }
+let back = await p.evaluate(k => (JSON.parse(localStorage.getItem('mudman-v1')).notes[k] || '').length, NK); if (!back) { console.log('after pick:', await toast(p)); shot('05b'); }
 ok('restore brings everything back', back === has, back);
 
 // add a PDF manual, draw it, open it in another app
